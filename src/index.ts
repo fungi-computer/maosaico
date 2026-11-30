@@ -3,7 +3,12 @@ export {
   useMaosaicoItem,
   useMaosaicoLayout,
 } from "./provider.js";
-export { MaosaicoLayers, MaosaicoRegion, useLayer } from "./layers.js";
+export {
+  MaosaicoLayers,
+  MaosaicoRank,
+  MaosaicoRegion,
+  useLayer,
+} from "./layers.js";
 export type { MaosaicoLayer } from "./layers.js";
 export type { TilingLayout, TilingOptions } from "./tiling.js";
 export type {

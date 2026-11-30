@@ -405,6 +405,25 @@ const MaosaicoRegion: ForwardRefExoticComponent<
 
 The host positions the region; Maosaico owns its isolated layer and modality.
 
+---
+
+### MaosaicoRank
+
+```ts
+const MaosaicoRank: ForwardRefExoticComponent<
+  HTMLAttributes<HTMLDivElement> & object & RefAttributes<HTMLDivElement>
+>;
+```
+
+A box that takes one of the shell's layer ranks where it is drawn, rather than
+where a layer root sits in the document. A surface whose place in the tab order
+matters, such as a panel that belongs beside the control that opens it, uses
+this instead of portalling into a layer root at the end of the shell: it keeps
+its document position and still paints at the layer's rank (above the windows
+for `chrome`, below menus and dialogs). It forms its own stacking context. The
+host positions it (`position` other than static, by class), and Maosaico owns
+the rank.
+
 ## Functions
 
 ### useMaosaicoBento()

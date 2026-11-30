@@ -67,6 +67,7 @@ beforeAll(() => {
 it("keeps the state representation out of the built public entrypoint", () => {
   expect(runtimeExports).toEqual([
     "MaosaicoLayers",
+    "MaosaicoRank",
     "MaosaicoRegion",
     "MaosaicoRoot",
     "applyBentoOps",

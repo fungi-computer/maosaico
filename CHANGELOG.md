@@ -1,5 +1,13 @@
 # @fungi.computer/maosaico
 
+## 0.1.3
+
+### Patch Changes
+
+- Changes since 0.1.2:
+
+  - fix(maosaico): rank the floating chat panel through a Maosaico rank box
+
 ## 0.1.2
 
 ### Patch Changes

@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   MaosaicoLayers,
+  MaosaicoRank,
   MaosaicoRegion,
   MaosaicoRoot,
   useLayer,
@@ -240,5 +241,32 @@ describe("Maosaico layers", () => {
     expect(ranks()).toEqual(["2", "0", "1"]);
     render(windows(["a", "c"]));
     expect(ranks()).toEqual(["1", "0"]);
+  });
+});
+
+describe("Maosaico rank", () => {
+  it("keeps its place in the document and takes the layer's rank and its own stacking context", () => {
+    const { host } = mount(
+      <MaosaicoLayers>
+        <header>
+          <button>First</button>
+          <MaosaicoRank layer="chrome" className="panel">
+            <button>Inside</button>
+          </MaosaicoRank>
+          <button>Last</button>
+        </header>
+      </MaosaicoLayers>,
+    );
+    const panel = host.querySelector<HTMLElement>("[data-maosaico-rank]");
+    expect(panel?.getAttribute("data-maosaico-rank")).toBe("chrome");
+    expect(panel?.style.zIndex).toBe("var(--stipe-layer-chrome)");
+    expect(panel?.style.isolation).toBe("isolate");
+    // Tab order is document order: the panel sits between its neighbours, not at
+    // the end of the shell like a layer root.
+    const order = [...host.querySelectorAll("button")].map(
+      (button) => button.textContent,
+    );
+    expect(order).toEqual(["First", "Inside", "Last"]);
+    expect(panel?.className).toBe("panel");
   });
 });
