@@ -1,5 +1,14 @@
 # @fungi.computer/maosaico
 
+## 0.1.4
+
+### Patch Changes
+
+- Changes since 0.1.3:
+
+  - fix(repository): catch shorthand, important-prefixed and imperative z ranks
+    in Tourtois
+
 ## 0.1.3
 
 ### Patch Changes

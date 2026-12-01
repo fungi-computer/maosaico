@@ -145,6 +145,18 @@ host's positioning styles, and owns isolation and the layer token. Inside
 is inert while the dialog root contains painted content; closing the dialog
 releases it without remounting windows or desktop content.
 
+`MaosaicoRank` is a box that takes a layer's rank where it is drawn, instead of
+where a layer root sits in the document. Use it for a surface whose place in the
+tab order matters, such as a panel that belongs beside the control that opens
+it: a portal into a layer root puts its tab stops at the end of the shell, while
+`<MaosaicoRank layer="chrome">` keeps its document position and still paints at
+`chrome`'s rank. It forms its own stacking context, registers nothing for
+`useLayer`, and sets no `position`, so position it with your own class. The rank
+only means something when no stacking context sits between the box and the
+`MaosaicoLayers` container: a `z-index`, `transform`, `filter`, `contain` or
+`isolation` on an ancestor would rank the box against that ancestor's siblings,
+not against the shell's layer roots.
+
 `useLayer("popover")` returns the nearest provider's portal container. It is
 `null` until that root mounts, and during server rendering. Outside a provider
 it returns `document.body`, so standalone overlays keep an ordinary portal

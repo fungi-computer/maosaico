@@ -269,4 +269,30 @@ describe("Maosaico rank", () => {
     expect(order).toEqual(["First", "Inside", "Last"]);
     expect(panel?.className).toBe("panel");
   });
+
+  it("registers nothing: useLayer still returns the real chrome root while a rank box is mounted", () => {
+    let chrome: HTMLElement | null = null;
+    function Probe() {
+      chrome = useLayer("chrome");
+      return null;
+    }
+    const { host } = mount(
+      <MaosaicoLayers>
+        <Probe />
+        <MaosaicoRank layer="chrome">
+          <button>Inside</button>
+        </MaosaicoRank>
+      </MaosaicoLayers>,
+    );
+    const root = host.querySelector<HTMLElement>(
+      '[data-maosaico-layer="chrome"]',
+    );
+    expect(root).not.toBeNull();
+    expect(chrome).toBe(root);
+    // The rank box is not that root, and the root holds none of its content.
+    expect(root?.querySelector("button")).toBeNull();
+    const rankBox = host.querySelector<HTMLElement>("[data-maosaico-rank]");
+    expect(rankBox).not.toBeNull();
+    expect(rankBox).not.toBe(root);
+  });
 });
