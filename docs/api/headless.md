@@ -129,6 +129,14 @@ participating: Set<string>;
 
 Panes currently included in layout.
 
+##### floating
+
+```ts
+floating: Set<string>;
+```
+
+Panes that keep their own frame and rank above the tiles while tiled.
+
 ##### mainSize
 
 ```ts
@@ -179,6 +187,7 @@ Live layout projection and commands; each state instance owns its store.
 | `subscribe()`        | (`listener`) => () => `void`                                            | Observe store changes; returns an unsubscribe function.                  |
 | `register()`         | (`id`, `frame`, `minima`) => `void`                                     | Register or replace a pane's frame and minima, including it in layout.   |
 | `setParticipation()` | (`id`, `participating`) => `void`                                       | Include or exclude a registered pane without discarding its frame.       |
+| `setFloating()`      | (`id`, `floating`) => `void`                                            | Let a registered pane keep its own frame, above the tiles, while tiled.  |
 | `setMinima()`        | (`id`, `minima`) => `void`                                              | Update minimum dimensions for an existing pane.                          |
 | `unregister()`       | (`id`) => `void`                                                        | Remove a pane, its ordering, restoration frame and active gesture.       |
 | `begin()`            | (`id`, `pointerId`) => `void`                                           | Capture a participating pane's starting frame for a pointer gesture.     |

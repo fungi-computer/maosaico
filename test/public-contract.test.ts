@@ -84,6 +84,15 @@ it("keeps the state representation out of the built public entrypoint", () => {
     expect(declarationExports).not.toContain(internal);
 });
 
+it("lets a pane ask to float while the root is tiled, and nothing else changes", () => {
+  type Options = NonNullable<Parameters<typeof useMaosaicoItem>[1]>;
+  expectTypeOf<Options["floats"]>().toEqualTypeOf<boolean | undefined>();
+  expectTypeOf<Options["participating"]>().toEqualTypeOf<boolean | undefined>();
+  expectTypeOf<Options["kind"]>().toEqualTypeOf<
+    "drag" | "resize" | undefined
+  >();
+});
+
 it("exposes hook commands and projections without state collections", () => {
   type Layout = ReturnType<typeof useMaosaicoLayout>;
   expectTypeOf<

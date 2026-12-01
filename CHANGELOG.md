@@ -1,5 +1,13 @@
 # @fungi.computer/maosaico
 
+## 0.2.0
+
+### Minor Changes
+
+- Changes since 0.1.4:
+
+  - feat(maosaico): let a pane float while the root is tiled
+
 ## 0.1.4
 
 ### Patch Changes

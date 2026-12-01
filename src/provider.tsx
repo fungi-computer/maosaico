@@ -47,6 +47,12 @@ export type MaosaicoItemOptions = {
   kind?: "drag" | "resize";
   /** Defaults to true; false retains geometry but excludes the pane from layout. */
   participating?: boolean;
+  /**
+   * Defaults to false. A floating pane keeps its own frame while the root is
+   * tiled: tiling leaves it out, it ranks above every tile, and it can be
+   * dragged and snapped like a window in a floating root.
+   */
+  floats?: boolean;
 };
 /** Geometry, focus state and host element interactions for a pane. */
 export type MaosaicoItemBinding = {
@@ -98,8 +104,26 @@ export function MaosaicoRoot({
   );
   const options: TilingOptions = { ...tiling };
   if (state.mainSize !== undefined) options.mainSize = state.mainSize;
+  const floatingFrame = (id: string) =>
+    clampFrame(
+      state.frames.get(id) ?? { x: 0, y: 0, width: 0, height: 0 },
+      bounds,
+      state.minima.get(id) ?? { width: 0, height: 0 },
+    );
+  // Panes that float while the root is tiled, with the frames they keep.
+  const floaters = tiling
+    ? state.order.filter(
+        (id) => state.participating.has(id) && state.floating.has(id),
+      )
+    : [];
   const arrangement = tiling
-    ? arrangeTiles(state.tiles, state.minima, state.order, bounds, options)
+    ? arrangeTiles(
+        state.tiles.filter((id) => !state.floating.has(id)),
+        state.minima,
+        state.order,
+        bounds,
+        options,
+      )
     : {
         frames: new Map(
           [...state.frames]
@@ -121,6 +145,9 @@ export function MaosaicoRoot({
     arrangement.divider = null;
     arrangement.tabGroups = [];
   }
+  // Floating panes stay drawn, over the tiles, even beside a zoomed tile.
+  for (const id of floaters)
+    if (id !== state.zoomed) arrangement.frames.set(id, floatingFrame(id));
   return (
     <Context.Provider
       value={{
@@ -146,7 +173,11 @@ function useRoot() {
 /** Layout commands keep content and DOM ownership with the caller. */
 export function useMaosaicoLayout() {
   const { state, arrangement, tiled, bounds } = useRoot();
-  const order: readonly string[] = state.tiles;
+  const order: readonly string[] = state.tiles.filter(
+    (id) => !state.floating.has(id),
+  );
+  // Floating panes rank above every tile, so the decorations rank above them.
+  const lifted = tiled && state.floating.size > 0;
   const start = useRef({ pointer: 0, position: 0 });
   const divider = arrangement.divider;
   const dividerProps = usePointerDrag(
@@ -182,7 +213,7 @@ export function useMaosaicoLayout() {
     /** Decorations rank immediately above every window, inside the windows region. */
     stackingStyle: {
       /** Rank above every pane in the windows region. */
-      zIndex: state.order.length,
+      zIndex: state.order.length * (lifted ? 2 : 1),
     },
     /** Whether the root supplied a tiling strategy. */
     mode: tiled ? ("tiled" as const) : ("floating" as const),
@@ -192,7 +223,9 @@ export function useMaosaicoLayout() {
     interacting: state.gesture !== null,
     /** Candidate floating-frame snap, hidden while tiled or zoomed. */
     snapPreview:
-      !tiled && !state.zoomed && state.gesture?.kind === "frame"
+      state.gesture?.kind === "frame" &&
+      ((!tiled && !state.zoomed) ||
+        (tiled && state.floating.has(state.gesture.id)))
         ? (state.gesture.snap ?? null)
         : null,
     /** Most recently focused participating pane, or null. */
@@ -242,6 +275,14 @@ export function useMaosaicoItem(
   useLayoutEffect(() => {
     state.setParticipation(item.id, participating);
   }, [state, item.id, participating]);
+  const floats = options.floats ?? false;
+  useLayoutEffect(() => {
+    state.setFloating(item.id, floats);
+  }, [state, item.id, floats]);
+  // A floating pane moves by hand wherever the root is tiled; a tile only
+  // while the root floats and nothing is zoomed.
+  const free = floats ? state.zoomed !== item.id : !tiled && !state.zoomed;
+  const movable = participating && (floats || !tiled);
   const pointer = useRef(0);
   const props = usePointerDrag(
     {
@@ -284,14 +325,18 @@ export function useMaosaicoItem(
         else state.end(item.id, pointer.current);
       },
     },
-    participating && !tiled && !state.zoomed,
+    participating && free,
   );
   return {
     frame:
       arrangement.frames.get(item.id) ??
       state.frames.get(item.id) ??
       item.frame,
-    stackingStyle: { zIndex: Math.max(0, state.order.indexOf(item.id)) },
+    stackingStyle: {
+      zIndex:
+        Math.max(0, state.order.indexOf(item.id)) +
+        (tiled && floats ? state.order.length : 0),
+    },
     visible: arrangement.frames.has(item.id),
     active: participating && state.order.at(-1) === item.id,
     props,
@@ -299,12 +344,10 @@ export function useMaosaicoItem(
       if (participating) state.focus(item.id);
     },
     snap: (side) => {
-      if (participating && !tiled)
-        state.snap(item.id, side, bounds, item.minima);
+      if (movable) state.snap(item.id, side, bounds, item.minima);
     },
     restore: () => {
-      if (participating && !tiled)
-        state.restoreFrame(item.id, bounds, item.minima);
+      if (movable) state.restoreFrame(item.id, bounds, item.minima);
     },
   };
 }

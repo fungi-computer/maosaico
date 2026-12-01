@@ -62,6 +62,8 @@ export type State = {
   minima: Map<string, Minima>;
   /** Panes currently included in layout. */
   participating: Set<string>;
+  /** Panes that keep their own frame and rank above the tiles while tiled. */
+  floating: Set<string>;
   /** Preferred main-pane extent, or undefined for the default half. */
   mainSize: number | undefined;
   /** Pane expanded to the container, or null. */
@@ -77,6 +79,7 @@ const stateAtom = atom<State>({
   tiles: [],
   minima: new Map(),
   participating: new Set<string>(),
+  floating: new Set<string>(),
   mainSize: undefined,
   zoomed: null,
   gesture: null,
@@ -138,6 +141,8 @@ export type MaosaicoState = Readonly<State> & {
   register: (id: string, frame: Frame, minima: Minima) => void;
   /** Include or exclude a registered pane without discarding its frame. */
   setParticipation: (id: string, participating: boolean) => void;
+  /** Let a registered pane keep its own frame, above the tiles, while tiled. */
+  setFloating: (id: string, floating: boolean) => void;
   /** Update minimum dimensions for an existing pane. */
   setMinima: (id: string, minima: Minima) => void;
   /** Remove a pane, its ordering, restoration frame and active gesture. */
@@ -233,6 +238,9 @@ export const createMaosaicoState = (): MaosaicoState => {
     get participating() {
       return read().participating;
     },
+    get floating() {
+      return read().floating;
+    },
     get mainSize() {
       return read().mainSize;
     },
@@ -280,6 +288,16 @@ export const createMaosaicoState = (): MaosaicoState => {
         };
       });
     },
+    setFloating: (id, floating) => {
+      if (!read().frames.has(id)) return;
+      update((state) => {
+        if (state.floating.has(id) === floating) return state;
+        const next = new Set(state.floating);
+        if (floating) next.add(id);
+        else next.delete(id);
+        return { ...state, floating: next };
+      });
+    },
     setMinima: (id, minima) => {
       const previous = read().minima.get(id);
       if (
@@ -305,6 +323,8 @@ export const createMaosaicoState = (): MaosaicoState => {
         minima.delete(id);
         const participating = new Set(state.participating);
         participating.delete(id);
+        const floating = new Set(state.floating);
+        floating.delete(id);
         const gesture =
           state.gesture?.kind === "frame" && state.gesture.id === id
             ? null
@@ -317,6 +337,7 @@ export const createMaosaicoState = (): MaosaicoState => {
           tiles,
           minima,
           participating,
+          floating,
           gesture,
           zoomed: state.zoomed === id ? null : state.zoomed,
         };

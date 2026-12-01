@@ -253,6 +253,16 @@ optional participating?: boolean;
 
 Defaults to true; false retains geometry but excludes the pane from layout.
 
+##### floats?
+
+```ts
+optional floats?: boolean;
+```
+
+Defaults to false. A floating pane keeps its own frame while the root is tiled:
+tiling leaves it out, it ranks above every tile, and it can be dragged and
+snapped like a window in a floating root.
+
 ---
 
 ### MaosaicoItemBinding
@@ -558,8 +568,8 @@ Layout commands keep content and DOM ownership with the caller.
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------- |
 | `bounds`               | [`Size`](#size)                                                                                                                               | -                       | Measured workspace size, shared with the consumer's frame motion.           |
 | `stackingStyle`        | `object`                                                                                                                                      | -                       | Decorations rank immediately above every window, inside the windows region. |
-| `stackingStyle.zIndex` | `number`                                                                                                                                      | `state.order.length`    | Rank above every pane in the windows region.                                |
-| `mode`                 | `"tiled"` \| `"floating"`                                                                                                                     | -                       | Whether the root supplied a tiling strategy.                                |
+| `stackingStyle.zIndex` | `number`                                                                                                                                      | -                       | Rank above every pane in the windows region.                                |
+| `mode`                 | `"floating"` \| `"tiled"`                                                                                                                     | -                       | Whether the root supplied a tiling strategy.                                |
 | `order`                | readonly `string`[]                                                                                                                           | -                       | Stable order of participating tiles.                                        |
 | `interacting`          | `boolean`                                                                                                                                     | -                       | Whether a frame or divider gesture is active.                               |
 | `snapPreview`          | \| \{ `side`: [`SnapSide`](#snapside); `frame`: [`Frame`](#frame); \} \| `null`                                                               | -                       | Candidate floating-frame snap, hidden while tiled or zoomed.                |

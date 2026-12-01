@@ -1,0 +1,228 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  type Frame,
+  MaosaicoRoot,
+  useMaosaicoItem,
+  useMaosaicoLayout,
+} from "../src/index.js";
+
+const bounds = { width: 1000, height: 600 };
+const cleanups: (() => void)[] = [];
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup();
+});
+
+function Pane({
+  id,
+  floats = false,
+  frame = { x: 600, y: 300, width: 300, height: 200 },
+}: {
+  id: string;
+  floats?: boolean;
+  frame?: { x: number; y: number; width: number; height: number };
+}) {
+  const binding = useMaosaicoItem(
+    { id, frame, minima: { width: 180, height: 120 } },
+    { floats },
+  );
+  return (
+    <section
+      data-pane={id}
+      data-x={binding.frame.x}
+      data-y={binding.frame.y}
+      data-width={binding.frame.width}
+      data-height={binding.frame.height}
+      data-z={binding.stackingStyle.zIndex}
+      {...binding.props}
+    />
+  );
+}
+function Layout() {
+  const layout = useMaosaicoLayout();
+  return (
+    <output
+      data-order={layout.order.join(",")}
+      data-decoration-z={layout.stackingStyle.zIndex}
+      data-preview={layout.snapPreview ? "yes" : "no"}
+    />
+  );
+}
+
+function mount(tiled: boolean, panes: React.ReactNode) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  act(() => {
+    root.render(
+      <MaosaicoRoot bounds={bounds} tiling={tiled ? {} : undefined}>
+        {panes}
+        <Layout />
+      </MaosaicoRoot>,
+    );
+  });
+  cleanups.push(() => {
+    act(() => {
+      root.unmount();
+    });
+    host.remove();
+  });
+  const pane = (id: string) => {
+    const node = host.querySelector(`[data-pane="${id}"]`);
+    if (!(node instanceof HTMLElement)) throw new Error(`missing ${id}`);
+    if (!("setPointerCapture" in node)) {
+      Object.defineProperty(node, "setPointerCapture", {
+        value: () => undefined,
+        configurable: true,
+      });
+      Object.defineProperty(node, "hasPointerCapture", {
+        value: () => false,
+        configurable: true,
+      });
+    }
+    return node;
+  };
+  const frame = (id: string): Frame => {
+    const { x, y, width, height } = pane(id).dataset;
+    return {
+      x: Number(x),
+      y: Number(y),
+      width: Number(width),
+      height: Number(height),
+    };
+  };
+  const output = () => {
+    const node = host.querySelector("output");
+    if (!node) throw new Error("missing layout");
+    return node;
+  };
+  const drag = (id: string, dx: number, dy: number) => {
+    const node = pane(id);
+    const event = (type: string, x: number, y: number) =>
+      Object.assign(new Event(type, { bubbles: true }), {
+        pointerId: 1,
+        pointerType: "mouse",
+        button: 0,
+        clientX: x,
+        clientY: y,
+      });
+    act(() => {
+      node.dispatchEvent(event("pointerdown", 100, 100));
+      node.dispatchEvent(event("pointermove", 100 + dx, 100 + dy));
+      node.dispatchEvent(event("pointerup", 100 + dx, 100 + dy));
+    });
+  };
+  return { pane, frame, output, drag };
+}
+
+describe("a pane that floats while the root is tiled", () => {
+  it("is left out of the tiles, which fill the root without it", () => {
+    const { frame, output } = mount(
+      true,
+      <>
+        <Pane id="a" />
+        <Pane id="b" />
+        <Pane id="chat" floats />
+      </>,
+    );
+    expect(output().dataset.order).toBe("a,b");
+    // The two tiles split the width; the floating pane keeps its own frame.
+    expect(frame("a")).toMatchObject({ x: 0, y: 0 });
+    expect(frame("b").x).toBeGreaterThan(0);
+    expect(frame("chat")).toEqual({
+      x: 600,
+      y: 300,
+      width: 300,
+      height: 200,
+    });
+  });
+
+  it("ranks above every tile, and the decorations above it", () => {
+    const { pane, output } = mount(
+      true,
+      <>
+        <Pane id="chat" floats />
+        <Pane id="a" />
+        <Pane id="b" />
+      </>,
+    );
+    const rank = (id: string) => Number(pane(id).dataset.z);
+    expect(rank("chat")).toBeGreaterThan(rank("a"));
+    expect(rank("chat")).toBeGreaterThan(rank("b"));
+    expect(Number(output().dataset.decorationZ)).toBeGreaterThan(rank("chat"));
+  });
+
+  it("drags by hand in tiled mode, clamped to the root, while a tile does not move", () => {
+    const { frame, drag } = mount(
+      true,
+      <>
+        <Pane id="a" />
+        <Pane id="chat" floats />
+      </>,
+    );
+    drag("chat", -150, -50);
+    expect(frame("chat")).toMatchObject({ x: 450, y: 250 });
+    drag("chat", 5000, 5000);
+    expect(frame("chat")).toMatchObject({ x: 700, y: 400 });
+    const before = frame("a");
+    drag("a", 40, 40);
+    expect(frame("a")).toEqual(before);
+  });
+
+  it("returns to the tiles when it stops floating, and to its kept frame when it floats again", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const render = (floats: boolean) => {
+      act(() => {
+        root.render(
+          <MaosaicoRoot bounds={bounds} tiling={{}}>
+            <Pane id="a" />
+            <Pane id="chat" floats={floats} />
+            <Layout />
+          </MaosaicoRoot>,
+        );
+      });
+    };
+    cleanups.push(() => {
+      act(() => {
+        root.unmount();
+      });
+      host.remove();
+    });
+    const chat = (): Frame => {
+      const node = host.querySelector<HTMLElement>('[data-pane="chat"]');
+      const { x, y, width, height } = node?.dataset ?? {};
+      return {
+        x: Number(x),
+        y: Number(y),
+        width: Number(width),
+        height: Number(height),
+      };
+    };
+    render(true);
+    expect(chat()).toMatchObject({ x: 600, y: 300 });
+    render(false);
+    expect(host.querySelector("output")?.getAttribute("data-order")).toBe(
+      "a,chat",
+    );
+    expect(chat().x).toBeGreaterThan(0);
+    expect(chat().x).not.toBe(600);
+    render(true);
+    expect(chat()).toMatchObject({ x: 600, y: 300 });
+  });
+
+  it("changes nothing for a pane that does not ask to float", () => {
+    const { output, pane } = mount(
+      true,
+      <>
+        <Pane id="a" />
+        <Pane id="b" />
+      </>,
+    );
+    expect(output().dataset.order).toBe("a,b");
+    expect(Number(output().dataset.decorationZ)).toBe(2);
+    expect(Number(pane("b").dataset.z)).toBeLessThan(2);
+  });
+});
