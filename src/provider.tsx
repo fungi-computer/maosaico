@@ -217,7 +217,7 @@ export function useMaosaicoLayout() {
     },
     /** Whether the root supplied a tiling strategy. */
     mode: tiled ? ("tiled" as const) : ("floating" as const),
-    /** Stable order of participating tiles. */
+    /** Stable order of participating tiles, leaving out panes that float. */
     order,
     /** Whether a frame or divider gesture is active. */
     interacting: state.gesture !== null,
