@@ -13,15 +13,15 @@ const item = (id: string, x = 10): MaosaicoItem => ({
   minima: { width: 100, height: 80 },
 });
 function Probe({ value }: { value: MaosaicoItem }) {
-  const binding = useMaosaicoItem(value, {
-    kind: value.id === "b" ? "resize" : "drag",
-  });
+  const binding = useMaosaicoItem(value);
   return (
     <div
       data-testid={value.id}
       data-frame={JSON.stringify(binding.frame)}
       data-active={binding.active}
-      {...binding.props}
+      {...(value.id === "b"
+        ? { ...binding.resizeProps, "data-resize-edge": "bottom-right" }
+        : binding.props)}
     >
       <button
         data-action="snap"

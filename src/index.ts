@@ -16,7 +16,15 @@ export type {
   MaosaicoItemOptions,
   MaosaicoItemBinding,
 } from "./provider.js";
-export type { Point, Size, Frame, Bounds, Minima, SnapSide } from "./layout.js";
+export type {
+  Point,
+  Size,
+  Frame,
+  Bounds,
+  Minima,
+  SnapSide,
+  ResizeEdge,
+} from "./layout.js";
 
 export { usePointerDrag } from "./pointer.js";
 

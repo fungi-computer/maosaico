@@ -15,6 +15,8 @@ import {
   type Frame,
   type Minima,
   type MaosaicoState,
+  type ResizeEdge,
+  resizeFrame,
   type SnapSide,
 } from "./layout.js";
 import {
@@ -41,10 +43,18 @@ export type MaosaicoItem = {
   /** Minimum dimensions kept current while the pane is mounted. */
   minima: Minima;
 };
-/** Interaction mode and layout participation for a mounted pane. */
+const resizeEdges: readonly ResizeEdge[] = [
+  "top",
+  "right",
+  "bottom",
+  "left",
+  "top-left",
+  "top-right",
+  "bottom-left",
+  "bottom-right",
+];
+/** Layout participation for a mounted pane. */
 export type MaosaicoItemOptions = {
-  /** Defaults to dragging; resize changes dimensions instead of origin. */
-  kind?: "drag" | "resize";
   /** Defaults to true; false retains geometry but excludes the pane from layout. */
   participating?: boolean;
   /**
@@ -64,8 +74,17 @@ export type MaosaicoItemBinding = {
   visible: boolean;
   /** Whether this pane is last in focus order. */
   active: boolean;
-  /** Pointer attributes to spread onto the pane's interaction element. */
+  /** Pointer attributes to spread onto the pane's moving handle, such as its title. */
   props: React.DOMAttributes<HTMLElement>;
+  /**
+   * Pointer attributes for resize handles, empty while the pane cannot be
+   * resized by hand. Spread them onto each handle and name its edge in
+   * `data-resize-edge`: an edge or corner drags that side and keeps the
+   * opposite one fixed, within the minima and the bounds.
+   */
+  resizeProps: React.DOMAttributes<HTMLElement>;
+  /** Resize by keyboard: move an edge by a distance, as a drag would. */
+  resizeBy: (edge: ResizeEdge, dx: number, dy: number) => void;
   /** Bring the pane to the top of focus order. */
   focus: () => void;
   /** Snap the pane to a container edge or corner. */
@@ -294,16 +313,15 @@ export function useMaosaicoItem(
       },
       move: (dx, dy, event) => {
         const container = containerRef?.current?.getBoundingClientRect();
-        const side =
-          container && options.kind !== "resize"
-            ? detectSnap(
-                {
-                  x: event.clientX - container.left,
-                  y: event.clientY - container.top,
-                },
-                bounds,
-              )
-            : null;
+        const side = container
+          ? detectSnap(
+              {
+                x: event.clientX - container.left,
+                y: event.clientY - container.top,
+              },
+              bounds,
+            )
+          : null;
         const frame = clampFrame(
           state.frames.get(item.id) ?? item.frame,
           bounds,
@@ -312,9 +330,7 @@ export function useMaosaicoItem(
         state.move(
           item.id,
           pointer.current,
-          options.kind === "resize"
-            ? { ...frame, width: frame.width + dx, height: frame.height + dy }
-            : { ...frame, x: frame.x + dx, y: frame.y + dy },
+          { ...frame, x: frame.x + dx, y: frame.y + dy },
           bounds,
           item.minima,
           side,
@@ -323,6 +339,58 @@ export function useMaosaicoItem(
       end: (cancel) => {
         if (cancel) state.cancel(item.id, pointer.current);
         else state.end(item.id, pointer.current);
+      },
+    },
+    participating && free,
+  );
+  // Total travel since the press: an edge is placed from the starting frame,
+  // so pushing past a limit and back never drifts.
+  const resizing = useRef<{
+    edge: ResizeEdge;
+    pointer: number;
+    dx: number;
+    dy: number;
+  } | null>(null);
+  const resizeProps = usePointerDrag(
+    {
+      begin: (event) => {
+        const edge = resizeEdges.find(
+          (value) => value === event.currentTarget.dataset.resizeEdge,
+        );
+        if (!edge || !state.frames.has(item.id) || state.gesture) return false;
+        resizing.current = { edge, pointer: event.pointerId, dx: 0, dy: 0 };
+        state.begin(item.id, event.pointerId, "resize");
+        return true;
+      },
+      move: (dx, dy) => {
+        const current = resizing.current;
+        const gesture = state.gesture;
+        if (!current || gesture?.kind !== "frame") return;
+        current.dx += dx;
+        current.dy += dy;
+        state.move(
+          item.id,
+          current.pointer,
+          resizeFrame(
+            // A saved frame larger than today's bounds is clamped first, so
+            // the fixed edge does not jump when the pointer first moves.
+            clampFrame(gesture.start, bounds, item.minima),
+            current.edge,
+            current.dx,
+            current.dy,
+            bounds,
+            item.minima,
+          ),
+          bounds,
+          item.minima,
+        );
+      },
+      end: (cancel) => {
+        const current = resizing.current;
+        resizing.current = null;
+        if (!current) return;
+        if (cancel) state.cancel(item.id, current.pointer);
+        else state.end(item.id, current.pointer);
       },
     },
     participating && free,
@@ -340,6 +408,11 @@ export function useMaosaicoItem(
     visible: arrangement.frames.has(item.id),
     active: participating && state.order.at(-1) === item.id,
     props,
+    resizeProps: participating && free ? resizeProps : {},
+    resizeBy: (edge, dx, dy) => {
+      if (participating && free && !state.gesture)
+        state.resizeBy(item.id, edge, dx, dy, bounds, item.minima);
+    },
     focus: () => {
       if (participating) state.focus(item.id);
     },

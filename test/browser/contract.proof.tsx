@@ -27,15 +27,15 @@ function Item({
   value: MaosaicoItem;
   remove?: (() => void) | undefined;
 }) {
-  const binding = useMaosaicoItem(value, {
-    kind: value.id === "b" ? "resize" : "drag",
-  });
+  const binding = useMaosaicoItem(value);
   return (
     <div
       id={value.id}
       data-frame={JSON.stringify(binding.frame)}
       data-active={binding.active}
-      {...binding.props}
+      {...(value.id === "b"
+        ? { ...binding.resizeProps, "data-resize-edge": "bottom-right" }
+        : binding.props)}
     >
       <button
         onClick={() => {

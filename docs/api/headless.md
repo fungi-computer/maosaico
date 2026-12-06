@@ -18,6 +18,7 @@ type Gesture =
       kind: "frame";
       id: string;
       pointerId: number;
+      mode: "move" | "resize";
       start: Frame;
       snap?: {
         side: SnapSide;
@@ -42,6 +43,7 @@ The pointer-owned frame or divider operation currently in progress.
   kind: "frame";
   id: string;
   pointerId: number;
+  mode: "move" | "resize";
   start: Frame;
   snap?:   | {
      side: SnapSide;
@@ -51,13 +53,14 @@ The pointer-owned frame or divider operation currently in progress.
 }
 ```
 
-| Name        | Type                                                                                            | Description                                             |
-| ----------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `kind`      | `"frame"`                                                                                       | Identifies a frame gesture.                             |
-| `id`        | `string`                                                                                        | Registered pane being moved or resized.                 |
-| `pointerId` | `number`                                                                                        | Pointer that owns the gesture.                          |
-| `start`     | [`Frame`](index.md#frame)                                                                       | Frame restored when the gesture is cancelled.           |
-| `snap?`     | \| \{ `side`: [`SnapSide`](index.md#snapside); `frame`: [`Frame`](index.md#frame); \} \| `null` | Candidate snap applied only when the gesture completes. |
+| Name        | Type                                                                                            | Description                                                    |
+| ----------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `kind`      | `"frame"`                                                                                       | Identifies a frame gesture.                                    |
+| `id`        | `string`                                                                                        | Registered pane being moved or resized.                        |
+| `pointerId` | `number`                                                                                        | Pointer that owns the gesture.                                 |
+| `mode`      | `"move"` \| `"resize"`                                                                          | Whether the pointer moves the frame or drags one of its edges. |
+| `start`     | [`Frame`](index.md#frame)                                                                       | Frame restored when the gesture is cancelled.                  |
+| `snap?`     | \| \{ `side`: [`SnapSide`](index.md#snapside); `frame`: [`Frame`](index.md#frame); \} \| `null` | Candidate snap applied only when the gesture completes.        |
 
 ---
 
@@ -190,10 +193,11 @@ Live layout projection and commands; each state instance owns its store.
 | `setFloating()`      | (`id`, `floating`) => `void`                                            | Let a registered pane keep its own frame, above the tiles, while tiled.  |
 | `setMinima()`        | (`id`, `minima`) => `void`                                              | Update minimum dimensions for an existing pane.                          |
 | `unregister()`       | (`id`) => `void`                                                        | Remove a pane, its ordering, restoration frame and active gesture.       |
-| `begin()`            | (`id`, `pointerId`) => `void`                                           | Capture a participating pane's starting frame for a pointer gesture.     |
+| `begin()`            | (`id`, `pointerId`, `mode?`) => `void`                                  | Capture a participating pane's starting frame for a pointer gesture.     |
 | `move()`             | (`id`, `pointerId`, `frame`, `bounds`, `minima`, `snapSide?`) => `void` | Update the owning pointer's clamped frame and optional snap preview.     |
 | `end()`              | (`id`, `pointerId`) => `void`                                           | Finish the owning pointer's gesture, applying its snap if present.       |
 | `cancel()`           | (`id`, `pointerId`) => `void`                                           | Restore the owning pointer's starting frame and clear its gesture.       |
+| `resizeBy()`         | (`id`, `edge`, `dx`, `dy`, `bounds`, `minima`) => `void`                | Resize a participating pane by an edge, ending any snap it was in.       |
 | `snap()`             | (`id`, `side`, `bounds`, `minima`) => `void`                            | Snap a participating pane and retain its previous frame.                 |
 | `restoreFrame()`     | (`id`, `bounds`, `minima`) => `void`                                    | Restore a retained floating frame, clamped to current bounds and minima. |
 | `focus()`            | (`id`) => `void`                                                        | Move a registered pane to the top of focus order.                        |

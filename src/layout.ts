@@ -23,6 +23,16 @@ export type Minima = Size;
 /** Edge or corner used to derive a snapped frame. */
 export type SnapSide =
   "left" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
+/** Edge or corner of a floating frame that a resize drags. */
+export type ResizeEdge =
+  | "top"
+  | "right"
+  | "bottom"
+  | "left"
+  | "top-left"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-right";
 /** The pointer-owned frame or divider operation currently in progress. */
 export type Gesture =
   | {
@@ -32,6 +42,8 @@ export type Gesture =
       id: string;
       /** Pointer that owns the gesture. */
       pointerId: number;
+      /** Whether the pointer moves the frame or drags one of its edges. */
+      mode: "move" | "resize";
       /** Frame restored when the gesture is cancelled. */
       start: Frame;
       /** Candidate snap applied only when the gesture completes. */
@@ -109,6 +121,52 @@ export const clampFrame = (
     y: clamp(frame.y, 0, Math.max(0, bounds.height - height)),
   };
 };
+/**
+ * The frame after dragging `edge` by the total pointer travel since `start`.
+ * The opposite edge stays fixed; the moving edge stops at the minima and at the
+ * workspace bounds.
+ */
+export const resizeFrame = (
+  start: Frame,
+  edge: ResizeEdge,
+  dx: number,
+  dy: number,
+  bounds: Bounds,
+  minima: Minima,
+): Frame => {
+  const right = start.x + start.width;
+  const bottom = start.y + start.height;
+  let { x, y, width, height } = start;
+  if (edge.includes("right")) {
+    width = clamp(
+      start.width + dx,
+      minima.width,
+      Math.max(minima.width, bounds.width - start.x),
+    );
+  } else if (edge.includes("left")) {
+    width = clamp(
+      start.width - dx,
+      minima.width,
+      Math.max(minima.width, right),
+    );
+    x = right - width;
+  }
+  if (edge.includes("bottom")) {
+    height = clamp(
+      start.height + dy,
+      minima.height,
+      Math.max(minima.height, bounds.height - start.y),
+    );
+  } else if (edge.includes("top")) {
+    height = clamp(
+      start.height - dy,
+      minima.height,
+      Math.max(minima.height, bottom),
+    );
+    y = bottom - height;
+  }
+  return { x, y, width, height };
+};
 const snapFrame = (side: SnapSide, bounds: Bounds, minima: Minima): Frame => {
   const halfWidth = bounds.width / 2;
   const halfHeight = bounds.height / 2;
@@ -148,7 +206,7 @@ export type MaosaicoState = Readonly<State> & {
   /** Remove a pane, its ordering, restoration frame and active gesture. */
   unregister: (id: string) => void;
   /** Capture a participating pane's starting frame for a pointer gesture. */
-  begin: (id: string, pointerId: number) => void;
+  begin: (id: string, pointerId: number, mode?: "move" | "resize") => void;
   /** Update the owning pointer's clamped frame and optional snap preview. */
   move: (
     id: string,
@@ -162,6 +220,15 @@ export type MaosaicoState = Readonly<State> & {
   end: (id: string, pointerId: number) => void;
   /** Restore the owning pointer's starting frame and clear its gesture. */
   cancel: (id: string, pointerId: number) => void;
+  /** Resize a participating pane by an edge, ending any snap it was in. */
+  resizeBy: (
+    id: string,
+    edge: ResizeEdge,
+    dx: number,
+    dy: number,
+    bounds: Bounds,
+    minima: Minima,
+  ) => void;
   /** Snap a participating pane and retain its previous frame. */
   snap: (id: string, side: SnapSide, bounds: Bounds, minima: Minima) => void;
   /** Restore a retained floating frame, clamped to current bounds and minima. */
@@ -343,7 +410,7 @@ export const createMaosaicoState = (): MaosaicoState => {
         };
       });
     },
-    begin: (id, pointerId) => {
+    begin: (id, pointerId, mode = "move") => {
       if (!registered(id) || !read().participating.has(id)) return;
       update((state) => ({
         ...state,
@@ -351,6 +418,7 @@ export const createMaosaicoState = (): MaosaicoState => {
           kind: "frame",
           id,
           pointerId,
+          mode,
           start: state.frames.get(id) ?? { x: 0, y: 0, width: 0, height: 0 },
         },
         order: [...state.order.filter((value) => value !== id), id],
@@ -387,6 +455,20 @@ export const createMaosaicoState = (): MaosaicoState => {
       if (ownsFrame(id, pointerId))
         update((state) => {
           const gesture = state.gesture;
+          // Dragging an edge ends a snap: the pane is a plain floating frame again.
+          if (gesture?.kind === "frame" && gesture.mode === "resize") {
+            // A press without travel changes nothing, so the snap stays.
+            const now = state.frames.get(id);
+            const moved =
+              now !== undefined &&
+              (now.x !== gesture.start.x ||
+                now.y !== gesture.start.y ||
+                now.width !== gesture.start.width ||
+                now.height !== gesture.start.height);
+            const restore = new Map(state.restore);
+            if (moved) restore.delete(id);
+            return { ...state, restore, gesture: null };
+          }
           if (gesture?.kind !== "frame" || !gesture.snap)
             return { ...state, gesture: null };
           return {
@@ -412,6 +494,31 @@ export const createMaosaicoState = (): MaosaicoState => {
           frames.set(id, gesture.start);
           return { ...state, frames, gesture: null };
         });
+    },
+    resizeBy: (id, edge, dx, dy, bounds, minima) => {
+      if (!registered(id) || !read().participating.has(id)) return;
+      update((state) => {
+        const current = clampFrame(
+          state.frames.get(id) ?? { x: 0, y: 0, width: 0, height: 0 },
+          bounds,
+          minima,
+        );
+        const restore = new Map(state.restore);
+        restore.delete(id);
+        return {
+          ...state,
+          frames: new Map(state.frames).set(
+            id,
+            clampFrame(
+              resizeFrame(current, edge, dx, dy, bounds, minima),
+              bounds,
+              minima,
+            ),
+          ),
+          restore,
+          order: [...state.order.filter((value) => value !== id), id],
+        };
+      });
     },
     snap: (id, side, bounds, minima) => {
       if (!registered(id) || !read().participating.has(id)) return;

@@ -9,17 +9,20 @@ import {
 
 const initial = { x: 80, y: 60, width: 160, height: 120 };
 function Probe({ resize = false }: { resize?: boolean }) {
-  const binding = useMaosaicoItem(
-    { id: "a", frame: initial, minima: { width: 60, height: 40 } },
-    { kind: resize ? "resize" : "drag" },
-  );
+  const binding = useMaosaicoItem({
+    id: "a",
+    frame: initial,
+    minima: { width: 60, height: 40 },
+  });
   const layout = useMaosaicoLayout();
   return (
     <>
       <div
         data-handle
         data-frame={JSON.stringify(binding.frame)}
-        {...binding.props}
+        {...(resize
+          ? { ...binding.resizeProps, "data-resize-edge": "bottom-right" }
+          : binding.props)}
       />
       <output>{JSON.stringify(layout.snapPreview)}</output>
       <button onClick={binding.restore}>Restore</button>
@@ -129,13 +132,36 @@ describe("container-relative edge snap", () => {
       expect(probe.preview()).toBe("null");
       probe.send("pointerup", 499, 71);
       expect(JSON.parse(probe.frame() ?? "null")).toEqual({
-        x: 0,
+        x: 80,
         y: 60,
-        width: 400,
+        width: 320,
         height: 41,
       });
     } finally {
       probe.dispose();
     }
   });
+
+  it.each([false, true])(
+    "restores the starting frame when Escape abandons the gesture (resize: %s)",
+    (resize) => {
+      const probe = setup(resize);
+      try {
+        probe.send("pointerdown");
+        probe.send("pointermove", 260, 200);
+        expect(JSON.parse(probe.frame() ?? "null")).not.toEqual(initial);
+        act(() => {
+          document.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape" }),
+          );
+        });
+        expect(JSON.parse(probe.frame() ?? "null")).toEqual(initial);
+        probe.send("pointermove", 300, 240);
+        probe.send("pointerup", 300, 240);
+        expect(JSON.parse(probe.frame() ?? "null")).toEqual(initial);
+      } finally {
+        probe.dispose();
+      }
+    },
+  );
 });

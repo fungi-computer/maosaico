@@ -56,8 +56,13 @@ export function usePointerDrag(
       const lost = () => {
         release(true);
       };
+      // Escape abandons the gesture, as a lost pointer does.
+      const escape = (key: KeyboardEvent) => {
+        if (key.key === "Escape") release(true);
+      };
       const release = (cancel: boolean) => {
         element.removeEventListener("lostpointercapture", lost);
+        element.ownerDocument.removeEventListener("keydown", escape);
         pointer.current = null;
         end(cancel);
         if (element.hasPointerCapture(id)) element.releasePointerCapture(id);
@@ -70,6 +75,7 @@ export function usePointerDrag(
         release,
       };
       element.addEventListener("lostpointercapture", lost);
+      element.ownerDocument.addEventListener("keydown", escape);
     },
     onPointerMove: (event) => {
       const current = pointer.current;

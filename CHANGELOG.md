@@ -1,5 +1,14 @@
 # @fungi.computer/maosaico
 
+## 0.3.0
+
+### Minor Changes
+
+- Changes since 0.2.0:
+
+  - fix(tourtois): keep resize zones off the window's own controls
+  - feat(tourtois): resize floating windows from any edge or corner
+
 ## 0.2.0
 
 ### Minor Changes

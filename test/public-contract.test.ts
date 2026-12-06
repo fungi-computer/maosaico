@@ -10,6 +10,7 @@ import {
   useMaosaicoLayout,
   type Frame,
   type MaosaicoItemBinding,
+  type ResizeEdge,
   type SnapSide,
 } from "../src/index.js";
 
@@ -88,9 +89,6 @@ it("lets a pane ask to float while the root is tiled, and nothing else changes",
   type Options = NonNullable<Parameters<typeof useMaosaicoItem>[1]>;
   expectTypeOf<Options["floats"]>().toEqualTypeOf<boolean | undefined>();
   expectTypeOf<Options["participating"]>().toEqualTypeOf<boolean | undefined>();
-  expectTypeOf<Options["kind"]>().toEqualTypeOf<
-    "drag" | "resize" | undefined
-  >();
 });
 
 it("exposes hook commands and projections without state collections", () => {
@@ -100,6 +98,12 @@ it("exposes hook commands and projections without state collections", () => {
   >().toEqualTypeOf<MaosaicoItemBinding>();
   expectTypeOf<MaosaicoItemBinding["props"]>().toEqualTypeOf<
     DOMAttributes<HTMLElement>
+  >();
+  expectTypeOf<MaosaicoItemBinding["resizeProps"]>().toEqualTypeOf<
+    DOMAttributes<HTMLElement>
+  >();
+  expectTypeOf<MaosaicoItemBinding["resizeBy"]>().toEqualTypeOf<
+    (edge: ResizeEdge, dx: number, dy: number) => void
   >();
   expectTypeOf<Layout["focus"]>().toEqualTypeOf<(id: string) => void>();
   expectTypeOf<Layout["swap"]>().toEqualTypeOf<

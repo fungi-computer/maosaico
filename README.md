@@ -125,10 +125,19 @@ readable. The caller renders tabs from `tabGroups`; hidden panes stay mounted.
 
 `useMaosaicoItem` registers an ID, starting frame, and minimum size. The
 returned binding provides the current frame, visibility, active state, drag
-props, and `focus`, `snap`, and `restore` actions. Keep keyed content mounted
-when a pane is hidden; apply `hidden={!visible}` so hidden content leaves input
-and accessibility navigation. Closing a pane means removing it from the mounted
-list.
+props, resize props, and `focus`, `snap`, `restore` and `resizeBy` actions. Keep
+keyed content mounted when a pane is hidden; apply `hidden={!visible}` so hidden
+content leaves input and accessibility navigation. Closing a pane means removing
+it from the mounted list.
+
+Spread `resizeProps` onto up to eight handles and name each handle's side in
+`data-resize-edge` (`top`, `right`, `bottom`, `left` or a corner such as
+`bottom-right`). Dragging a side moves only that side: the opposite edge stays
+fixed, and the frame stops at the pane's minima and the root's bounds. The props
+are empty while the pane is tiled, maximized or not participating. Finishing a
+resize ends a snap, so Restore no longer returns to the frame from before the
+snap; Escape or a lost pointer restores the starting frame.
+`resizeBy(edge, dx, dy)` moves a side by a distance for keyboard control.
 
 ### Shell layers
 

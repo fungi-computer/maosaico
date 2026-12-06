@@ -191,6 +191,24 @@ Edge or corner used to derive a snapped frame.
 
 ---
 
+### ResizeEdge
+
+```ts
+type ResizeEdge =
+  | "top"
+  | "right"
+  | "bottom"
+  | "left"
+  | "top-left"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-right";
+```
+
+Edge or corner of a floating frame that a resize drags.
+
+---
+
 ### MaosaicoItem
 
 ```ts
@@ -233,17 +251,9 @@ Minimum dimensions kept current while the pane is mounted.
 type MaosaicoItemOptions = object;
 ```
 
-Interaction mode and layout participation for a mounted pane.
+Layout participation for a mounted pane.
 
 #### Properties
-
-##### kind?
-
-```ts
-optional kind?: "drag" | "resize";
-```
-
-Defaults to dragging; resize changes dimensions instead of origin.
 
 ##### participating?
 
@@ -313,7 +323,38 @@ Whether this pane is last in focus order.
 props: React.DOMAttributes<HTMLElement>;
 ```
 
-Pointer attributes to spread onto the pane's interaction element.
+Pointer attributes to spread onto the pane's moving handle, such as its title.
+
+##### resizeProps
+
+```ts
+resizeProps: React.DOMAttributes<HTMLElement>;
+```
+
+Pointer attributes for resize handles, empty while the pane cannot be resized by
+hand. Spread them onto each handle and name its edge in `data-resize-edge`: an
+edge or corner drags that side and keeps the opposite one fixed, within the
+minima and the bounds.
+
+##### resizeBy
+
+```ts
+resizeBy: (edge, dx, dy) => void;
+```
+
+Resize by keyboard: move an edge by a distance, as a drag would.
+
+###### Parameters
+
+| Parameter | Type                        |
+| --------- | --------------------------- |
+| `edge`    | [`ResizeEdge`](#resizeedge) |
+| `dx`      | `number`                    |
+| `dy`      | `number`                    |
+
+###### Returns
+
+`void`
 
 ##### focus
 
