@@ -5,6 +5,19 @@ Your app keeps what is inside each window, its styling and focus.
 
 ![Panes tiled by Maosaico: three windows laid out in the Caps Ladle workbench](docs/media/readme-tiling.png)
 
+## Why use it
+
+- Tile panes as `main-left`, `main-top`, columns, rows or a grid, or let them
+  float in their own frames.
+- Content stays mounted: a hidden or tabbed pane keeps its state, and you decide
+  what is inside each window.
+- Drag, resize from up to eight handles, snap and restore, with a keyboard
+  `resizeBy` for the same moves.
+- Never unreadable: when panes cannot fit, they collapse into a tab group
+  instead of shrinking past their minimum.
+- Your styling and focus: Maosaico hands you frames and props, and leaves look,
+  controls and DOM focus to your app.
+
 ## Quick start
 
 Install it:
@@ -13,8 +26,7 @@ Install it:
 npm install @fungi.computer/maosaico
 ```
 
-This illustrative example registers panes and asks Maosaico to tile them within
-the supplied bounds:
+This registers panes and asks Maosaico to tile them within the supplied bounds:
 
 ```tsx
 import { MaosaicoRoot, useMaosaicoItem } from "@fungi.computer/maosaico";
@@ -55,8 +67,8 @@ function Workspace() {
 }
 ```
 
-This sketch is illustrative; the layout tests exercise the public React boundary
-and pane registration in [`test/tiling.test.tsx`](test/tiling.test.tsx).
+The layout tests exercise the public React boundary and pane registration in
+[`test/tiling.test.tsx`](test/tiling.test.tsx).
 
 ## Common tasks
 

@@ -1,5 +1,13 @@
 # @fungi.computer/maosaico
 
+## 0.3.1
+
+### Patch Changes
+
+- Changes since 0.3.0:
+
+  - fix(maosaico): lead the readme with why to use it
+
 ## 0.3.0
 
 ### Minor Changes
