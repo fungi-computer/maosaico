@@ -174,7 +174,14 @@ try {
   const bPoint = await begin(b);
   assert.equal(await b.evaluate((node) => node.hasPointerCapture(1)), true);
   await page.mouse.move(bPoint.x + 340, bPoint.y + 460);
-  assert.match(await b.getAttribute("data-frame"), /"width":400/);
+  // The workspace is 400 x 300 and the window's corner sits at 160, 40: dragging
+  // its bottom-right edge far past the bounds stops at the workspace edge.
+  assert.deepEqual(JSON.parse(await b.getAttribute("data-frame")), {
+    width: 240,
+    height: 260,
+    x: 160,
+    y: 40,
+  });
   await page.mouse.up();
 
   const chrome = page.locator("[data-layer-chrome]");
