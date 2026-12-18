@@ -1,5 +1,13 @@
 # @fungi.computer/maosaico
 
+## 0.3.2
+
+### Patch Changes
+
+- Changes since 0.3.1:
+
+  - fix(oyster): share package staging and preserve setup failures
+
 ## 0.3.1
 
 ### Patch Changes

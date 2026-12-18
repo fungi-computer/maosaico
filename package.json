@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/maosaico",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "author": "Levi <levi@technomancy.dev>",
   "private": false,
   "description": "container-relative layout and pointer ownership",
@@ -32,8 +32,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src test vitest.config.ts --max-warnings=0",
     "browser:contract": "node test/browser/contract.mjs",
-    "smoke": "node test/stranger/runtime.mjs",
-    "prepack": "node scripts/prepare-package.mjs"
+    "smoke": "node test/stranger/runtime.mjs"
   },
   "peerDependencies": {
     "react": ">=17"
