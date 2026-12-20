@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/maosaico",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "author": "Levi <levi@technomancy.dev>",
   "private": false,
   "description": "container-relative layout and pointer ownership",
@@ -41,7 +41,7 @@
     "jotai": "2.20.3"
   },
   "devDependencies": {
-    "@fungi.computer/stipe": "0.1.3",
+    "@fungi.computer/stipe": "0.1.4",
     "@types/react": "18.3.3",
     "esbuild": "0.28.2",
     "playwright": "1.62.1",
