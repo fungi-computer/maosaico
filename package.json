@@ -41,7 +41,7 @@
     "jotai": "2.20.3"
   },
   "devDependencies": {
-    "@fungi.computer/stipe": "0.1.4",
+    "@fungi.computer/stipe": "0.1.5",
     "@types/react": "18.3.3",
     "esbuild": "0.28.2",
     "playwright": "1.62.1",
