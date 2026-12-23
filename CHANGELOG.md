@@ -1,5 +1,13 @@
 # @fungi.computer/maosaico
 
+## 0.3.4
+
+### Patch Changes
+
+- Changes since 0.3.3:
+
+  - fix(tourtois): retain windows across desktop saves
+
 ## 0.3.3
 
 ### Patch Changes

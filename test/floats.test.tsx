@@ -226,3 +226,86 @@ describe("a pane that floats while the root is tiled", () => {
     expect(Number(pane("b").dataset.z)).toBeLessThan(2);
   });
 });
+
+it("retains the preferred frame through passive fitting and zoom, but updates it for a resize", () => {
+  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+  const preferred = { x: 600, y: 200, width: 300, height: 200 };
+  let current: ReturnType<typeof useMaosaicoItem> | undefined;
+  function Preference() {
+    const binding = useMaosaicoItem({
+      id: "preferred",
+      frame: preferred,
+      minima: { width: 100, height: 80 },
+    });
+    const layout = useMaosaicoLayout();
+    current = binding;
+    return (
+      <div>
+        <button
+          onClick={() => {
+            layout.zoom(layout.zoomedId ? null : "preferred");
+          }}
+        >
+          Zoom
+        </button>
+        <button
+          onClick={() => {
+            binding.resizeBy("right", 16, 0);
+          }}
+        >
+          Grow
+        </button>
+      </div>
+    );
+  }
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const render = (width: number, height: number) => {
+    act(() => {
+      root.render(
+        <MaosaicoRoot bounds={{ width, height }}>
+          <Preference />
+        </MaosaicoRoot>,
+      );
+    });
+  };
+  const value = () => {
+    if (current === undefined)
+      throw new Error("Missing preferred frame binding");
+    return current;
+  };
+  const click = (name: string) => {
+    act(() => {
+      const button = [...host.querySelectorAll("button")].find(
+        (item) => item.textContent === name,
+      );
+      if (!button) throw new Error("Missing preference control");
+      button.click();
+    });
+  };
+  try {
+    render(1000, 800);
+    expect(value().preferredFrame).toEqual(preferred);
+    render(400, 300);
+    expect(value().frame).not.toEqual(preferred);
+    expect(value().preferredFrame).toEqual(preferred);
+    click("Zoom");
+    expect(value().frame).toEqual({
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 300,
+    });
+    expect(value().preferredFrame).toEqual(preferred);
+    render(1000, 800);
+    click("Zoom");
+    click("Grow");
+    expect(value().preferredFrame).toEqual({ ...preferred, width: 316 });
+  } finally {
+    act(() => {
+      root.unmount();
+    });
+    host.remove();
+  }
+});

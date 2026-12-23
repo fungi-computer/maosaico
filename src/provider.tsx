@@ -68,6 +68,8 @@ export type MaosaicoItemOptions = {
 export type MaosaicoItemBinding = {
   /** Visible layout frame, falling back to the pane's floating geometry. */
   frame: Frame;
+  /** Preferred floating geometry; passive fitting and zoom do not replace it. */
+  preferredFrame: Frame;
   /** Merge into the window's style, inside the windows layer. */
   stackingStyle: Pick<React.CSSProperties, "zIndex">;
   /** Whether this pane has a frame in the current arrangement. */
@@ -396,6 +398,7 @@ export function useMaosaicoItem(
     participating && free,
   );
   return {
+    preferredFrame: state.frames.get(item.id) ?? item.frame,
     frame:
       arrangement.frames.get(item.id) ??
       state.frames.get(item.id) ??

@@ -293,6 +293,14 @@ frame: Frame;
 
 Visible layout frame, falling back to the pane's floating geometry.
 
+##### preferredFrame
+
+```ts
+preferredFrame: Frame;
+```
+
+Preferred floating geometry; passive fitting and zoom do not replace it.
+
 ##### stackingStyle
 
 ```ts
