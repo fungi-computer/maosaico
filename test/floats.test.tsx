@@ -45,6 +45,7 @@ function Layout() {
     <output
       data-order={layout.order.join(",")}
       data-decoration-z={layout.stackingStyle.zIndex}
+      data-divider-z={layout.divider?.stackingStyle.zIndex}
       data-preview={layout.snapPreview ? "yes" : "no"}
     />
   );
@@ -151,6 +152,10 @@ describe("a pane that floats while the root is tiled", () => {
     expect(rank("chat")).toBeGreaterThan(rank("a"));
     expect(rank("chat")).toBeGreaterThan(rank("b"));
     expect(Number(output().dataset.decorationZ)).toBeGreaterThan(rank("chat"));
+    // The divider must not draw its grip across a window floating over it.
+    const divider = Number(output().dataset.dividerZ);
+    expect(divider).toBeGreaterThan(Math.max(rank("a"), rank("b")));
+    expect(divider).toBeLessThan(rank("chat"));
   });
 
   it("drags by hand in tiled mode, clamped to the root, while a tile does not move", () => {

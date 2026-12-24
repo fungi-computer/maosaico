@@ -234,7 +234,7 @@ export function useMaosaicoLayout() {
     /** Decorations rank immediately above every window, inside the windows region. */
     stackingStyle: {
       /** Rank above every pane in the windows region. */
-      zIndex: state.order.length * (lifted ? 2 : 1),
+      zIndex: lifted ? state.order.length * 2 + 1 : state.order.length,
     },
     /** Whether the root supplied a tiling strategy. */
     mode: tiled ? ("tiled" as const) : ("floating" as const),
@@ -260,6 +260,11 @@ export function useMaosaicoLayout() {
       ...divider,
       /** Captured-pointer attributes for resizing the main pane. */
       props: dividerProps,
+      /** Style that keeps the divider between the tiles and the floating panes. */
+      stackingStyle: {
+        /** Rank above every tile and below every floating pane. */
+        zIndex: state.order.length,
+      },
     },
     /** Focus a registered pane. */
     focus: state.focus,
@@ -406,7 +411,8 @@ export function useMaosaicoItem(
     stackingStyle: {
       zIndex:
         Math.max(0, state.order.indexOf(item.id)) +
-        (tiled && floats ? state.order.length : 0),
+        // The divider ranks between the tiles and the floating panes.
+        (tiled && floats ? state.order.length + 1 : 0),
     },
     visible: arrangement.frames.has(item.id),
     active: participating && state.order.at(-1) === item.id,

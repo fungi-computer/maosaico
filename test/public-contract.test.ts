@@ -63,7 +63,7 @@ beforeAll(() => {
   declarationExports = checker
     .getExportsOfModule(symbol)
     .map((entry) => entry.name);
-}, 20_000);
+});
 
 it("keeps the state representation out of the built public entrypoint", () => {
   expect(runtimeExports).toEqual([

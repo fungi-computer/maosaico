@@ -188,11 +188,12 @@ light-dismiss, focus trapping or iframe occlusion.
 Place window content in `<MaosaicoRegion layer="windows">` and merge the
 binding's `stackingStyle` into each window's style. Its rank is dense, starting
 at zero, and follows the layout owner's focus order.
-`useMaosaicoLayout().stackingStyle` ranks divider and snap decorations directly
-above the windows inside the same region. Arbitrarily many ranks stay below
-`chrome` because the windows root owns their stacking context. Each shell's
-roots and window order are independent; portaled content stays mounted when
-other layer roots change.
+`useMaosaicoLayout().stackingStyle` ranks snap decorations directly above the
+windows inside the same region, and `divider.stackingStyle` ranks the divider
+above the tiles and below the floating windows. Arbitrarily many ranks stay
+below `chrome` because the windows root owns their stacking context. Each
+shell's roots and window order are independent; portaled content stays mounted
+when other layer roots change.
 
 `useMaosaicoLayout` provides focus and swap commands, zoom and restore, tile
 order, tab groups, divider interaction, and pending snap information. Pass a

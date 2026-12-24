@@ -1,5 +1,13 @@
 # @fungi.computer/maosaico
 
+## 0.3.5
+
+### Patch Changes
+
+- Changes since 0.3.4:
+
+  - fix(maosaico): keep the divider under floating windows
+
 ## 0.3.4
 
 ### Patch Changes
