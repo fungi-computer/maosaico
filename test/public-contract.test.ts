@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { hangLimitMs } from "../../../tooling/repository/scripts/test-limits.mjs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import type { DOMAttributes } from "react";
@@ -30,7 +31,7 @@ beforeAll(() => {
     {
       cwd: fileURLToPath(new URL("..", import.meta.url)),
       encoding: "utf8",
-      timeout: 15_000,
+      timeout: hangLimitMs,
     },
   );
   const options: ts.CompilerOptions = {
