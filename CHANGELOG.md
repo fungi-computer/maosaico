@@ -1,5 +1,15 @@
 # @fungi.computer/maosaico
 
+## 0.3.7
+
+### Patch Changes
+
+- Changes since 0.3.6:
+
+  - fix(tourtois): keep what an App opens in front of a floating window
+  - fix(maosaico): fix README story links
+  - fix(maosaico): bring a focused tile in front of floating windows
+
 ## 0.3.6
 
 ### Patch Changes

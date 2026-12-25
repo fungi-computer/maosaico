@@ -273,6 +273,16 @@ Defaults to false. A floating pane keeps its own frame while the root is tiled:
 tiling leaves it out, it ranks above every tile, and it can be dragged and
 snapped like a window in a floating root.
 
+##### raised?
+
+```ts
+optional raised?: boolean;
+```
+
+Defaults to false. A raised tile takes its place among the floating panes:
+whichever of them was focused last is in front. Raise a tile only while it shows
+something a floating pane must not cover.
+
 ---
 
 ### MaosaicoItemBinding

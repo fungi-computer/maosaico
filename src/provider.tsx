@@ -63,6 +63,12 @@ export type MaosaicoItemOptions = {
    * dragged and snapped like a window in a floating root.
    */
   floats?: boolean;
+  /**
+   * Defaults to false. A raised tile takes its place among the floating panes:
+   * whichever of them was focused last is in front. Raise a tile only while it
+   * shows something a floating pane must not cover.
+   */
+  raised?: boolean;
 };
 /** Geometry, focus state and host element interactions for a pane. */
 export type MaosaicoItemBinding = {
@@ -310,6 +316,8 @@ export function useMaosaicoItem(
   // while the root floats and nothing is zoomed.
   const free = floats ? state.zoomed !== item.id : !tiled && !state.zoomed;
   const movable = participating && (floats || !tiled);
+  const overTiles =
+    tiled && (floats || (options.raised === true && state.floating.size > 0));
   const pointer = useRef(0);
   const props = usePointerDrag(
     {
@@ -413,7 +421,7 @@ export function useMaosaicoItem(
       zIndex:
         Math.max(0, state.order.indexOf(item.id)) +
         // The divider ranks between the tiles and the floating panes.
-        (tiled && floats ? state.order.length + 1 : 0),
+        (overTiles ? state.order.length + 1 : 0),
     },
     visible: arrangement.frames.has(item.id),
     active: participating && state.order.at(-1) === item.id,

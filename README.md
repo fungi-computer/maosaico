@@ -214,7 +214,7 @@ collections remain private.
 ## Examples and checks
 
 The
-[Layouts / Automatic Tiling in the shared workbench](../caps/workbench/maosaico.stories.tsx)
+[Layouts / Automatic Tiling in the shared workbench](https://github.com/fungi-computer/caps/blob/main/workbench/maosaico.stories.tsx)
 demonstrates tiling, tabs, divider resizing, floating panes, zoom, focus, and
 swapping. Run the workbench from the repository root with:
 
@@ -285,9 +285,10 @@ with `applyBentoOps` and supplies the new placements.
 
 The host chooses breakpoints and persists its own placements. Reflow does not
 rewrite storage, and bento does not change `MaosaicoRoot` window behavior. The
-[controlled bento story](../caps/workbench/bento.stories.tsx) composes Caps
-SectionCard and Button. The [browser contract](test/browser/bento.proof.tsx)
-exercises real captured-pointer move, resize, cancellation and keyboard input.
+[controlled bento story](https://github.com/fungi-computer/caps/blob/main/workbench/bento.stories.tsx)
+composes Caps SectionCard and Button. The
+[browser contract](test/browser/bento.proof.tsx) exercises real captured-pointer
+move, resize, cancellation and keyboard input.
 
 ## Native hosts
 
@@ -302,5 +303,4 @@ Run `pnpm run build`, `pnpm run pack` and `pnpm run stranger` in this package.
 The maintained stranger proof installs only package tarballs into a fresh npm
 consumer, checks the exact shipped files, runs the public runtime fixture and
 compiles every JavaScript entrypoint with strict NodeNext and no library-check
-skip. This qualification does not publish npm releases or push a repository
-split.
+skip.

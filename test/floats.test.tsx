@@ -17,15 +17,17 @@ afterEach(() => {
 function Pane({
   id,
   floats = false,
+  raised = false,
   frame = { x: 600, y: 300, width: 300, height: 200 },
 }: {
   id: string;
   floats?: boolean;
+  raised?: boolean;
   frame?: { x: number; y: number; width: number; height: number };
 }) {
   const binding = useMaosaicoItem(
     { id, frame, minima: { width: 180, height: 120 } },
-    { floats },
+    { floats, raised },
   );
   return (
     <section
@@ -172,6 +174,32 @@ describe("a pane that floats while the root is tiled", () => {
     const divider = Number(output().dataset.dividerZ);
     expect(divider).toBeGreaterThan(Math.max(rank("a"), rank("b")));
     expect(divider).toBeLessThan(rank("chat"));
+  });
+
+  it("goes behind a raised tile in use, and back over it when pressed", () => {
+    const { pane, output } = mount(
+      true,
+      <>
+        <Pane id="chat" floats />
+        <Pane id="a" />
+        <Pane id="b" raised />
+      </>,
+    );
+    const rank = (id: string) => Number(pane(id).dataset.z);
+    const press = (id: string) => {
+      act(() => {
+        pane(id).dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      });
+    };
+    press("b");
+    expect(rank("b")).toBeGreaterThan(rank("chat"));
+    expect(rank("chat")).toBeGreaterThan(rank("a"));
+    expect(Number(output().dataset.decorationZ)).toBeGreaterThan(rank("b"));
+    press("chat");
+    expect(rank("chat")).toBeGreaterThan(rank("b"));
+    // Pressing a tile that is not raised leaves the floating pane over it.
+    press("a");
+    expect(rank("chat")).toBeGreaterThan(rank("a"));
   });
 
   it("drags by hand in tiled mode, clamped to the root, while a tile does not move", () => {
