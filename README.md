@@ -200,6 +200,11 @@ order, tab groups, divider interaction, and pending snap information. Pass a
 `containerRef` for edge snapping relative to a positioned workspace, such as a
 workbench below a toolbar.
 
+While one pane is zoomed, focusing another tile hands it the zoom, because that
+tile is hidden behind it. A floating pane is already drawn over the zoomed one,
+so focusing it only brings it to the front. When the front pane stops floating,
+it takes the zoom to stay in view.
+
 ## API reference
 
 See the generated [API reference](docs/api/README.md) and the public

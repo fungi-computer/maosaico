@@ -1,5 +1,14 @@
 # @fungi.computer/maosaico
 
+## 0.3.6
+
+### Patch Changes
+
+- Changes since 0.3.5:
+
+  - fix(maosaico): keep a window in view when it stops floating
+  - fix(maosaico): keep the zoom when a floating window is pressed
+
 ## 0.3.5
 
 ### Patch Changes

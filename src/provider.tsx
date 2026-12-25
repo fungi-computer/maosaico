@@ -303,8 +303,9 @@ export function useMaosaicoItem(
   }, [state, item.id, participating]);
   const floats = options.floats ?? false;
   useLayoutEffect(() => {
-    state.setFloating(item.id, floats);
-  }, [state, item.id, floats]);
+    // Without tiles there is nothing to float over.
+    state.setFloating(item.id, floats && tiled);
+  }, [state, item.id, floats, tiled]);
   // A floating pane moves by hand wherever the root is tiled; a tile only
   // while the root floats and nothing is zoomed.
   const free = floats ? state.zoomed !== item.id : !tiled && !state.zoomed;

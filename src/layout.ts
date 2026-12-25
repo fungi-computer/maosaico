@@ -362,7 +362,14 @@ export const createMaosaicoState = (): MaosaicoState => {
         const next = new Set(state.floating);
         if (floating) next.add(id);
         else next.delete(id);
-        return { ...state, floating: next };
+        // The front pane now ranks with the tiles, which the zoomed one hides.
+        const hidden =
+          !floating && state.zoomed !== null && state.order.at(-1) === id;
+        return {
+          ...state,
+          floating: next,
+          zoomed: hidden ? id : state.zoomed,
+        };
       });
     },
     setMinima: (id, minima) => {
@@ -555,7 +562,10 @@ export const createMaosaicoState = (): MaosaicoState => {
       update((state) => ({
         ...state,
         order: [...state.order.filter((value) => value !== id), id],
-        zoomed: state.zoomed === null ? null : id,
+        // A tile behind the zoomed one shows itself by taking the zoom. A pane
+        // that floats is already drawn over it, and keeps its own size.
+        zoomed:
+          state.zoomed === null || state.floating.has(id) ? state.zoomed : id,
       }));
     },
     swap: (first, second) => {

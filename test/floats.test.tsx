@@ -35,7 +35,22 @@ function Pane({
       data-width={binding.frame.width}
       data-height={binding.frame.height}
       data-z={binding.stackingStyle.zIndex}
+      data-shown={binding.visible}
+      data-active={binding.active}
+      onFocus={binding.focus}
       {...binding.props}
+    >
+      <ZoomButton id={id} />
+    </section>
+  );
+}
+function ZoomButton({ id }: { id: string }) {
+  const layout = useMaosaicoLayout();
+  return (
+    <button
+      onClick={() => {
+        layout.zoom(id);
+      }}
     />
   );
 }
@@ -43,6 +58,7 @@ function Layout() {
   const layout = useMaosaicoLayout();
   return (
     <output
+      data-zoomed={layout.zoomedId ?? ""}
       data-order={layout.order.join(",")}
       data-decoration-z={layout.stackingStyle.zIndex}
       data-divider-z={layout.divider?.stackingStyle.zIndex}
@@ -216,6 +232,118 @@ describe("a pane that floats while the root is tiled", () => {
     expect(chat().x).not.toBe(600);
     render(true);
     expect(chat()).toMatchObject({ x: 600, y: 300 });
+  });
+
+  it("comes to the front over a zoomed tile without taking its zoom", () => {
+    const { pane, frame, output, drag } = mount(
+      true,
+      <>
+        <Pane id="a" />
+        <Pane id="b" />
+        <Pane id="chat" floats />
+        <Pane
+          id="notes"
+          floats
+          frame={{ x: 0, y: 0, width: 200, height: 150 }}
+        />
+      </>,
+    );
+    const press = (id: string) => {
+      act(() => {
+        pane(id).dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      });
+    };
+    act(() => {
+      pane("a").querySelector("button")?.click();
+    });
+    expect(output().dataset.zoomed).toBe("a");
+    const kept = frame("chat");
+    press("chat");
+    expect(output().dataset.zoomed).toBe("a");
+    expect(pane("chat").dataset.active).toBe("true");
+    expect(frame("chat")).toEqual(kept);
+    expect(frame("a")).toEqual({ x: 0, y: 0, ...bounds });
+    const rank = (id: string) => Number(pane(id).dataset.z);
+    expect(rank("chat")).toBeGreaterThan(rank("a"));
+    expect(rank("chat")).toBeGreaterThan(rank("notes"));
+    // A drag also starts with a press.
+    drag("notes", 50, 40);
+    expect(output().dataset.zoomed).toBe("a");
+    expect(frame("notes")).toMatchObject({ x: 50, y: 40, width: 200 });
+    // The zoomed tile is already on screen: pressing it changes no size.
+    press("a");
+    expect(output().dataset.zoomed).toBe("a");
+    expect(pane("chat").dataset.shown).toBe("true");
+    // A tile hidden behind the zoomed one still has to show itself.
+    expect(pane("b").dataset.shown).toBe("false");
+    press("b");
+    expect(output().dataset.zoomed).toBe("b");
+    expect(pane("b").dataset.shown).toBe("true");
+  });
+
+  it("stays in view when it stops floating in front of a zoomed tile", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    cleanups.push(() => {
+      act(() => {
+        root.unmount();
+      });
+      host.remove();
+    });
+    const render = (tiled: boolean, chat: boolean, notes: boolean) => {
+      act(() => {
+        root.render(
+          <MaosaicoRoot bounds={bounds} tiling={tiled ? {} : undefined}>
+            <Pane id="a" />
+            <Pane id="chat" floats={chat} />
+            <Pane id="notes" floats={notes} />
+            <Layout />
+          </MaosaicoRoot>,
+        );
+      });
+    };
+    const pane = (id: string) => {
+      const node = host.querySelector<HTMLElement>(`[data-pane="${id}"]`);
+      if (!node) throw new Error(`missing ${id}`);
+      return node;
+    };
+    const zoomed = () =>
+      host.querySelector("output")?.getAttribute("data-zoomed");
+    const zoomTile = () => {
+      act(() => {
+        pane("a").querySelector("button")?.click();
+      });
+      act(() => {
+        pane("chat").dispatchEvent(
+          new FocusEvent("focusin", { bubbles: true }),
+        );
+      });
+      expect(zoomed()).toBe("a");
+    };
+    render(true, true, true);
+    zoomTile();
+    // Only the pane in front has to stay in view.
+    render(true, true, false);
+    expect(zoomed()).toBe("a");
+    render(true, false, false);
+    expect(zoomed()).toBe("chat");
+    expect(pane("chat").dataset.shown).toBe("true");
+
+    render(true, true, false);
+    zoomTile();
+    // A root without tiles draws nothing over its zoomed pane.
+    render(false, true, false);
+    expect(zoomed()).toBe("chat");
+    expect(pane("chat").dataset.shown).toBe("true");
+    act(() => {
+      pane("a").dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    });
+    expect(zoomed()).toBe("a");
+    act(() => {
+      pane("chat").dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    });
+    expect(zoomed()).toBe("chat");
   });
 
   it("changes nothing for a pane that does not ask to float", () => {
