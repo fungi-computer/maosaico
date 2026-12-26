@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/maosaico",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "author": "Levi <levi@technomancy.dev>",
   "private": false,
   "description": "container-relative layout and pointer ownership",

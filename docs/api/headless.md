@@ -108,6 +108,24 @@ order: string[];
 
 Focus order, with the most recently focused pane last.
 
+##### stack
+
+```ts
+stack: string[];
+```
+
+Panes that stack over the rest, front last: every window, and the tiles that
+were raised. An id may wait here for its pane to register.
+
+##### windows
+
+```ts
+windows: Map<string, boolean>;
+```
+
+Whether each pane is a window, which comes to the front when focused, or a tile,
+which only a raise moves.
+
 ##### tiles
 
 ```ts
@@ -184,29 +202,32 @@ Live layout projection and commands; each state instance owns its store.
 
 #### Type Declaration
 
-| Name                 | Type                                                                    | Description                                                              |
-| -------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `version`            | `number`                                                                | Revision incremented by store updates.                                   |
-| `subscribe()`        | (`listener`) => () => `void`                                            | Observe store changes; returns an unsubscribe function.                  |
-| `register()`         | (`id`, `frame`, `minima`) => `void`                                     | Register or replace a pane's frame and minima, including it in layout.   |
-| `setParticipation()` | (`id`, `participating`) => `void`                                       | Include or exclude a registered pane without discarding its frame.       |
-| `setFloating()`      | (`id`, `floating`) => `void`                                            | Let a registered pane keep its own frame, above the tiles, while tiled.  |
-| `setMinima()`        | (`id`, `minima`) => `void`                                              | Update minimum dimensions for an existing pane.                          |
-| `unregister()`       | (`id`) => `void`                                                        | Remove a pane, its ordering, restoration frame and active gesture.       |
-| `begin()`            | (`id`, `pointerId`, `mode?`) => `void`                                  | Capture a participating pane's starting frame for a pointer gesture.     |
-| `move()`             | (`id`, `pointerId`, `frame`, `bounds`, `minima`, `snapSide?`) => `void` | Update the owning pointer's clamped frame and optional snap preview.     |
-| `end()`              | (`id`, `pointerId`) => `void`                                           | Finish the owning pointer's gesture, applying its snap if present.       |
-| `cancel()`           | (`id`, `pointerId`) => `void`                                           | Restore the owning pointer's starting frame and clear its gesture.       |
-| `resizeBy()`         | (`id`, `edge`, `dx`, `dy`, `bounds`, `minima`) => `void`                | Resize a participating pane by an edge, ending any snap it was in.       |
-| `snap()`             | (`id`, `side`, `bounds`, `minima`) => `void`                            | Snap a participating pane and retain its previous frame.                 |
-| `restoreFrame()`     | (`id`, `bounds`, `minima`) => `void`                                    | Restore a retained floating frame, clamped to current bounds and minima. |
-| `focus()`            | (`id`) => `void`                                                        | Move a registered pane to the top of focus order.                        |
-| `swap()`             | (`first`, `second`) => `void`                                           | Exchange two participating panes' positions in tiling order.             |
-| `zoom()`             | (`id`) => `void`                                                        | Expand a participating pane, or clear expansion with null.               |
-| `resizeMain()`       | (`size`) => `void`                                                      | Clear the preference with undefined to restore the default half.         |
-| `beginDivider()`     | (`pointerId`) => `boolean`                                              | Start a divider gesture only when no other gesture is active.            |
-| `finishDivider()`    | (`pointerId`, `cancel`) => `void`                                       | Finish the owning divider gesture, restoring its preference on cancel.   |
-| `destroy()`          | () => `void`                                                            | Clear the current gesture and retained restoration frames.               |
+| Name                 | Type                                                                    | Description                                                                                                                                      |
+| -------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `version`            | `number`                                                                | Revision incremented by store updates.                                                                                                           |
+| `subscribe()`        | (`listener`) => () => `void`                                            | Observe store changes; returns an unsubscribe function.                                                                                          |
+| `register()`         | (`id`, `frame`, `minima`) => `void`                                     | Register or replace a pane's frame and minima, including it in layout.                                                                           |
+| `setParticipation()` | (`id`, `participating`) => `void`                                       | Include or exclude a registered pane without discarding its frame.                                                                               |
+| `setFloating()`      | (`id`, `floating`) => `void`                                            | Let a registered pane keep its own frame, above the tiles, while tiled.                                                                          |
+| `setWindow()`        | (`id`, `isWindow`) => `void`                                            | Say whether a registered pane is a window or a tile.                                                                                             |
+| `raise()`            | (`id`) => () => `void`                                                  | Bring a pane to the front of the stack, registered yet or not. The returned release puts it back where it was, unless the pane was raised again. |
+| `restoreStacking()`  | (`ids`) => `void`                                                       | Stack these panes, front last, beneath any already stacked.                                                                                      |
+| `setMinima()`        | (`id`, `minima`) => `void`                                              | Update minimum dimensions for an existing pane.                                                                                                  |
+| `unregister()`       | (`id`) => `void`                                                        | Remove a pane, its ordering, restoration frame and active gesture.                                                                               |
+| `begin()`            | (`id`, `pointerId`, `mode?`) => `void`                                  | Capture a participating pane's starting frame for a pointer gesture.                                                                             |
+| `move()`             | (`id`, `pointerId`, `frame`, `bounds`, `minima`, `snapSide?`) => `void` | Update the owning pointer's clamped frame and optional snap preview.                                                                             |
+| `end()`              | (`id`, `pointerId`) => `void`                                           | Finish the owning pointer's gesture, applying its snap if present.                                                                               |
+| `cancel()`           | (`id`, `pointerId`) => `void`                                           | Restore the owning pointer's starting frame and clear its gesture.                                                                               |
+| `resizeBy()`         | (`id`, `edge`, `dx`, `dy`, `bounds`, `minima`) => `void`                | Resize a participating pane by an edge, ending any snap it was in.                                                                               |
+| `snap()`             | (`id`, `side`, `bounds`, `minima`) => `void`                            | Snap a participating pane and retain its previous frame.                                                                                         |
+| `restoreFrame()`     | (`id`, `bounds`, `minima`) => `void`                                    | Restore a retained floating frame, clamped to current bounds and minima.                                                                         |
+| `focus()`            | (`id`) => `void`                                                        | Move a registered pane to the top of focus order; a window to the front.                                                                         |
+| `swap()`             | (`first`, `second`) => `void`                                           | Exchange two participating panes' positions in tiling order.                                                                                     |
+| `zoom()`             | (`id`) => `void`                                                        | Expand a participating pane, or clear expansion with null.                                                                                       |
+| `resizeMain()`       | (`size`) => `void`                                                      | Clear the preference with undefined to restore the default half.                                                                                 |
+| `beginDivider()`     | (`pointerId`) => `boolean`                                              | Start a divider gesture only when no other gesture is active.                                                                                    |
+| `finishDivider()`    | (`pointerId`, `cancel`) => `void`                                       | Finish the owning divider gesture, restoring its preference on cancel.                                                                           |
+| `destroy()`          | () => `void`                                                            | Clear the current gesture and retained restoration frames.                                                                                       |
 
 ---
 

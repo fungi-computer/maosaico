@@ -59,16 +59,10 @@ export type MaosaicoItemOptions = {
   participating?: boolean;
   /**
    * Defaults to false. A floating pane keeps its own frame while the root is
-   * tiled: tiling leaves it out, it ranks above every tile, and it can be
-   * dragged and snapped like a window in a floating root.
+   * tiled: tiling leaves it out, and it can be dragged and snapped like a
+   * window in a floating root. It is a window: focus brings it to the front.
    */
   floats?: boolean;
-  /**
-   * Defaults to false. A raised tile takes its place among the floating panes:
-   * whichever of them was focused last is in front. Raise a tile only while it
-   * shows something a floating pane must not cover.
-   */
-  raised?: boolean;
 };
 /** Geometry, focus state and host element interactions for a pane. */
 export type MaosaicoItemBinding = {
@@ -197,14 +191,27 @@ function useRoot() {
   return context;
 }
 
+/**
+ * Participating panes from back to front: the tiles nobody raised, in focus
+ * order, under the stack.
+ */
+const ranked = (state: MaosaicoState): readonly string[] => [
+  ...state.order.filter((id) => !state.stack.includes(id)),
+  ...state.stack.filter((id) => state.order.includes(id)),
+];
+
+/** The rank of the rearmost floating pane, or -1 when none floats. */
+const firstFloating = (state: MaosaicoState, panes: readonly string[]) =>
+  panes.findIndex((id) => state.floating.has(id));
+
 /** Layout commands keep content and DOM ownership with the caller. */
 export function useMaosaicoLayout() {
   const { state, arrangement, tiled, bounds } = useRoot();
   const order: readonly string[] = state.tiles.filter(
     (id) => !state.floating.has(id),
   );
-  // Floating panes rank above every tile, so the decorations rank above them.
-  const lifted = tiled && state.floating.size > 0;
+  const panes = ranked(state);
+  const floatsFrom = tiled ? firstFloating(state, panes) : -1;
   const start = useRef({ pointer: 0, position: 0 });
   const divider = arrangement.divider;
   const dividerProps = usePointerDrag(
@@ -240,7 +247,7 @@ export function useMaosaicoLayout() {
     /** Decorations rank immediately above every window, inside the windows region. */
     stackingStyle: {
       /** Rank above every pane in the windows region. */
-      zIndex: lifted ? state.order.length * 2 + 1 : state.order.length,
+      zIndex: panes.length + (floatsFrom === -1 ? 0 : 1),
     },
     /** Whether the root supplied a tiling strategy. */
     mode: tiled ? ("tiled" as const) : ("floating" as const),
@@ -266,13 +273,23 @@ export function useMaosaicoLayout() {
       ...divider,
       /** Captured-pointer attributes for resizing the main pane. */
       props: dividerProps,
-      /** Style that keeps the divider between the tiles and the floating panes. */
+      /** Style that keeps the divider under every floating pane. */
       stackingStyle: {
-        /** Rank above every tile and below every floating pane. */
-        zIndex: state.order.length,
+        /** Rank above the panes behind the rearmost floating one. */
+        zIndex: floatsFrom === -1 ? panes.length : floatsFrom,
       },
     },
-    /** Focus a registered pane. */
+    /** Stacked panes from back to front: the order to keep between visits. */
+    stacking: state.stack.filter((id) => state.frames.has(id)),
+    /**
+     * Bring a pane to the front, as when the person asks for it. Focus alone
+     * moves only floating panes. The returned release puts the pane back, for
+     * a tile that is in front only while it shows something.
+     */
+    raise: state.raise,
+    /** Stack panes as they were kept, before they register. */
+    restoreStacking: state.restoreStacking,
+    /** Focus a registered pane; a floating one comes to the front. */
     focus: state.focus,
     /** Swap two participating panes in tiling order. */
     swap: state.swap,
@@ -309,15 +326,17 @@ export function useMaosaicoItem(
   }, [state, item.id, participating]);
   const floats = options.floats ?? false;
   useLayoutEffect(() => {
-    // Without tiles there is nothing to float over.
+    // Without tiles there is nothing to float over, and every pane is a window.
     state.setFloating(item.id, floats && tiled);
+    state.setWindow(item.id, floats || !tiled);
   }, [state, item.id, floats, tiled]);
   // A floating pane moves by hand wherever the root is tiled; a tile only
   // while the root floats and nothing is zoomed.
   const free = floats ? state.zoomed !== item.id : !tiled && !state.zoomed;
   const movable = participating && (floats || !tiled);
-  const overTiles =
-    tiled && (floats || (options.raised === true && state.floating.size > 0));
+  const panes = ranked(state);
+  const floatsFrom = tiled ? firstFloating(state, panes) : -1;
+  const rank = Math.max(0, panes.indexOf(item.id));
   const pointer = useRef(0);
   const props = usePointerDrag(
     {
@@ -418,10 +437,8 @@ export function useMaosaicoItem(
       state.frames.get(item.id) ??
       item.frame,
     stackingStyle: {
-      zIndex:
-        Math.max(0, state.order.indexOf(item.id)) +
-        // The divider ranks between the tiles and the floating panes.
-        (overTiles ? state.order.length + 1 : 0),
+      // The divider takes the rank under the rearmost floating pane.
+      zIndex: rank + (floatsFrom !== -1 && rank >= floatsFrom ? 1 : 0),
     },
     visible: arrangement.frames.has(item.id),
     active: participating && state.order.at(-1) === item.id,

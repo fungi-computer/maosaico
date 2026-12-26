@@ -1,5 +1,14 @@
 # @fungi.computer/maosaico
 
+## 0.3.8
+
+### Patch Changes
+
+- Changes since 0.3.7:
+
+  - fix(tourtois): raise only for the window in use and hear an older host
+  - fix(maosaico): keep a window stacking order apart from focus
+
 ## 0.3.7
 
 ### Patch Changes

@@ -68,6 +68,16 @@ export type State = {
   frames: Map<string, Frame>;
   /** Focus order, with the most recently focused pane last. */
   order: string[];
+  /**
+   * Panes that stack over the rest, front last: every window, and the tiles
+   * that were raised. An id may wait here for its pane to register.
+   */
+  stack: string[];
+  /**
+   * Whether each pane is a window, which comes to the front when focused, or a
+   * tile, which only a raise moves.
+   */
+  windows: Map<string, boolean>;
   /** Stable tiling order of participating panes. */
   tiles: string[];
   /** Host-supplied minimum dimensions per pane. */
@@ -88,6 +98,8 @@ export type State = {
 const stateAtom = atom<State>({
   frames: new Map(),
   order: [],
+  stack: [],
+  windows: new Map(),
   tiles: [],
   minima: new Map(),
   participating: new Set<string>(),
@@ -97,6 +109,32 @@ const stateAtom = atom<State>({
   gesture: null,
   restore: new Map(),
 });
+const onTop = (stack: readonly string[], id: string) => [
+  ...stack.filter((value) => value !== id),
+  id,
+];
+/** Focus a pane: a window comes to the front, a tile keeps its place. */
+const focused = (state: State, id: string) => ({
+  order: onTop(state.order, id),
+  stack: state.windows.get(id) ? onTop(state.stack, id) : state.stack,
+});
+const insert = (stack: readonly string[], at: number, id: string) => [
+  ...stack.slice(0, at),
+  id,
+  ...stack.slice(at),
+];
+/** Put a new window over the stacked panes that were focused before it. */
+const enterStack = (state: State, id: string): string[] => {
+  // A pane registered hidden has no place in focus order: it enters on top.
+  const focusedAt = state.order.indexOf(id);
+  const earlier = new Set(
+    focusedAt === -1 ? state.order : state.order.slice(0, focusedAt),
+  );
+  const under = state.stack
+    .map((value) => earlier.has(value))
+    .lastIndexOf(true);
+  return insert(state.stack, under + 1, id);
+};
 const clamp = (value: number, low: number, high: number) =>
   Math.min(Math.max(value, low), high);
 export const clampFrame = (
@@ -201,6 +239,15 @@ export type MaosaicoState = Readonly<State> & {
   setParticipation: (id: string, participating: boolean) => void;
   /** Let a registered pane keep its own frame, above the tiles, while tiled. */
   setFloating: (id: string, floating: boolean) => void;
+  /** Say whether a registered pane is a window or a tile. */
+  setWindow: (id: string, isWindow: boolean) => void;
+  /**
+   * Bring a pane to the front of the stack, registered yet or not. The returned
+   * release puts it back where it was, unless the pane was raised again.
+   */
+  raise: (id: string) => () => void;
+  /** Stack these panes, front last, beneath any already stacked. */
+  restoreStacking: (ids: readonly string[]) => void;
   /** Update minimum dimensions for an existing pane. */
   setMinima: (id: string, minima: Minima) => void;
   /** Remove a pane, its ordering, restoration frame and active gesture. */
@@ -233,7 +280,7 @@ export type MaosaicoState = Readonly<State> & {
   snap: (id: string, side: SnapSide, bounds: Bounds, minima: Minima) => void;
   /** Restore a retained floating frame, clamped to current bounds and minima. */
   restoreFrame: (id: string, bounds: Bounds, minima: Minima) => void;
-  /** Move a registered pane to the top of focus order. */
+  /** Move a registered pane to the top of focus order; a window to the front. */
   focus: (id: string) => void;
   /** Exchange two participating panes' positions in tiling order. */
   swap: (first: string, second: string) => void;
@@ -278,6 +325,19 @@ export const createMaosaicoState = (): MaosaicoState => {
     });
   };
   const registered = (id: string) => read().frames.has(id);
+  // A pane that registers again in the same commit (React replays effects in
+  // Strict Mode) keeps its place; one that stays gone leaves the stack.
+  const unstack = (id: string) => {
+    queueMicrotask(() => {
+      if (registered(id) || !read().stack.includes(id)) return;
+      update((state) => ({
+        ...state,
+        stack: state.stack.filter((value) => value !== id),
+      }));
+    });
+  };
+  // The latest raise of each pane, so an earlier release leaves it alone.
+  const raises = new Map<string, symbol>();
   const ownsFrame = (id: string, pointerId: number) => {
     const gesture = read().gesture;
     return (
@@ -295,6 +355,12 @@ export const createMaosaicoState = (): MaosaicoState => {
     },
     get order() {
       return read().order;
+    },
+    get stack() {
+      return read().stack;
+    },
+    get windows() {
+      return read().windows;
     },
     get tiles() {
       return read().tiles;
@@ -372,6 +438,63 @@ export const createMaosaicoState = (): MaosaicoState => {
         };
       });
     },
+    setWindow: (id, isWindow) => {
+      if (!registered(id)) return;
+      update((state) => {
+        const was = state.windows.get(id);
+        if (was === isWindow) return state;
+        const windows = new Map(state.windows).set(id, isWindow);
+        const stacked = state.stack.includes(id);
+        if (!isWindow)
+          return {
+            ...state,
+            windows,
+            // Tiling a window puts it among the tiles. A pane first seen as
+            // a tile keeps a raise that came before it registered.
+            stack: was
+              ? state.stack.filter((value) => value !== id)
+              : state.stack,
+          };
+        // Floating the tile in use brings it to the front.
+        if (was === false && state.order.at(-1) === id)
+          return { ...state, windows, stack: onTop(state.stack, id) };
+        return {
+          ...state,
+          windows,
+          stack: stacked ? state.stack : enterStack(state, id),
+        };
+      });
+    },
+    raise: (id) => {
+      const { stack } = read();
+      const at = stack.indexOf(id);
+      const above = at === -1 ? null : stack.slice(at + 1);
+      const raised = Symbol(id);
+      raises.set(id, raised);
+      update((state) => ({ ...state, stack: onTop(state.stack, id) }));
+      return () => {
+        if (raises.get(id) !== raised) return;
+        update((state) => {
+          const others = state.stack.filter((value) => value !== id);
+          // A tile that was not stacked leaves; a window always is.
+          if (above === null && !state.windows.get(id))
+            return { ...state, stack: others };
+          const under = others.findIndex((value) => above?.includes(value));
+          return under === -1
+            ? state
+            : { ...state, stack: insert(others, under, id) };
+        });
+      };
+    },
+    restoreStacking: (ids) => {
+      update((state) => ({
+        ...state,
+        stack: [
+          ...[...new Set(ids)].filter((id) => !state.stack.includes(id)),
+          ...state.stack,
+        ],
+      }));
+    },
     setMinima: (id, minima) => {
       const previous = read().minima.get(id);
       if (
@@ -397,6 +520,8 @@ export const createMaosaicoState = (): MaosaicoState => {
         minima.delete(id);
         const participating = new Set(state.participating);
         participating.delete(id);
+        const windows = new Map(state.windows);
+        windows.delete(id);
         const floating = new Set(state.floating);
         floating.delete(id);
         const gesture =
@@ -408,6 +533,7 @@ export const createMaosaicoState = (): MaosaicoState => {
           frames,
           restore,
           order,
+          windows,
           tiles,
           minima,
           participating,
@@ -416,6 +542,7 @@ export const createMaosaicoState = (): MaosaicoState => {
           zoomed: state.zoomed === id ? null : state.zoomed,
         };
       });
+      unstack(id);
     },
     begin: (id, pointerId, mode = "move") => {
       if (!registered(id) || !read().participating.has(id)) return;
@@ -428,7 +555,7 @@ export const createMaosaicoState = (): MaosaicoState => {
           mode,
           start: state.frames.get(id) ?? { x: 0, y: 0, width: 0, height: 0 },
         },
-        order: [...state.order.filter((value) => value !== id), id],
+        ...focused(state, id),
       }));
     },
     move: (id, pointerId, frame, bounds, minima, snapSide = null) => {
@@ -523,7 +650,7 @@ export const createMaosaicoState = (): MaosaicoState => {
             ),
           ),
           restore,
-          order: [...state.order.filter((value) => value !== id), id],
+          ...focused(state, id),
         };
       });
     },
@@ -541,7 +668,7 @@ export const createMaosaicoState = (): MaosaicoState => {
           ...state,
           frames,
           restore,
-          order: [...state.order.filter((value) => value !== id), id],
+          ...focused(state, id),
         };
       });
     },
@@ -561,7 +688,7 @@ export const createMaosaicoState = (): MaosaicoState => {
       if (!registered(id)) return;
       update((state) => ({
         ...state,
-        order: [...state.order.filter((value) => value !== id), id],
+        ...focused(state, id),
         // A tile behind the zoomed one shows itself by taking the zoom. A pane
         // that floats is already drawn over it, and keeps its own size.
         zoomed:
@@ -589,10 +716,7 @@ export const createMaosaicoState = (): MaosaicoState => {
       update((state) => ({
         ...state,
         zoomed: id,
-        order:
-          id === null
-            ? state.order
-            : [...state.order.filter((value) => value !== id), id],
+        ...(id === null ? null : focused(state, id)),
       }));
     },
     resizeMain: (size) => {

@@ -1,4 +1,4 @@
-import { act } from "react";
+import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -17,17 +17,15 @@ afterEach(() => {
 function Pane({
   id,
   floats = false,
-  raised = false,
   frame = { x: 600, y: 300, width: 300, height: 200 },
 }: {
   id: string;
   floats?: boolean;
-  raised?: boolean;
   frame?: { x: number; y: number; width: number; height: number };
 }) {
   const binding = useMaosaicoItem(
     { id, frame, minima: { width: 180, height: 120 } },
-    { floats, raised },
+    { floats },
   );
   return (
     <section
@@ -56,8 +54,10 @@ function ZoomButton({ id }: { id: string }) {
     />
   );
 }
+let commands: ReturnType<typeof useMaosaicoLayout> | undefined;
 function Layout() {
   const layout = useMaosaicoLayout();
+  commands = layout;
   return (
     <output
       data-zoomed={layout.zoomedId ?? ""}
@@ -176,30 +176,231 @@ describe("a pane that floats while the root is tiled", () => {
     expect(divider).toBeLessThan(rank("chat"));
   });
 
-  it("goes behind a raised tile in use, and back over it when pressed", () => {
-    const { pane, output } = mount(
+  const press = (pane: HTMLElement) => {
+    act(() => {
+      pane.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    });
+  };
+  const layout = () => {
+    if (!commands) throw new Error("missing layout");
+    return commands;
+  };
+  /** Pane ids from back to front. */
+  const stacked = (pane: (id: string) => HTMLElement, ids: string[]) =>
+    ids.toSorted(
+      (one, other) =>
+        Number(pane(one).dataset.z) - Number(pane(other).dataset.z),
+    );
+  const threeWindows = () =>
+    mount(
       true,
       <>
-        <Pane id="chat" floats />
         <Pane id="a" />
-        <Pane id="b" raised />
+        <Pane id="b" />
+        <Pane id="grove" floats />
+        <Pane id="settings" floats />
       </>,
     );
-    const rank = (id: string) => Number(pane(id).dataset.z);
-    const press = (id: string) => {
+  const all = ["a", "b", "grove", "settings"];
+
+  it("brings only the picked window forward and keeps the others in order", () => {
+    const { pane, output } = threeWindows();
+    act(() => {
+      layout().raise("a");
+    });
+    expect(stacked(pane, all)).toEqual(["b", "grove", "settings", "a"]);
+    press(pane("grove"));
+    expect(stacked(pane, all)).toEqual(["b", "settings", "a", "grove"]);
+    expect(layout().stacking).toEqual(["settings", "a", "grove"]);
+    // The divider stays over every tile behind the windows, under each window.
+    const divider = Number(output().dataset.dividerZ);
+    expect(divider).toBeGreaterThan(Number(pane("b").dataset.z));
+    expect(divider).toBeLessThan(Number(pane("settings").dataset.z));
+  });
+
+  it("does not move a tile that is only focused", () => {
+    const { pane } = threeWindows();
+    press(pane("a"));
+    expect(stacked(pane, all).slice(2)).toEqual(["grove", "settings"]);
+    act(() => {
+      layout().raise("a");
+    });
+    press(pane("settings"));
+    press(pane("a"));
+    expect(stacked(pane, all)).toEqual(["b", "grove", "a", "settings"]);
+  });
+
+  it("puts a released tile back, unless it was raised again", () => {
+    const { pane } = threeWindows();
+    let release: () => void = () => undefined;
+    act(() => {
+      release = layout().raise("a");
+    });
+    act(() => {
+      release();
+    });
+    expect(stacked(pane, all).slice(2)).toEqual(["grove", "settings"]);
+    act(() => {
+      release = layout().raise("a");
+    });
+    press(pane("grove"));
+    act(() => {
+      layout().raise("a");
+      release();
+    });
+    expect(stacked(pane, all).at(-1)).toBe("a");
+  });
+
+  it("releases a tile to its earlier place among the windows", () => {
+    const { pane } = threeWindows();
+    act(() => {
+      layout().raise("a");
+    });
+    press(pane("grove"));
+    let release: () => void = () => undefined;
+    act(() => {
+      release = layout().raise("a");
+    });
+    act(() => {
+      release();
+    });
+    expect(stacked(pane, all)).toEqual(["b", "settings", "a", "grove"]);
+  });
+
+  it("restores a kept order for panes that register afterwards", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    cleanups.push(() => {
       act(() => {
-        pane(id).dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+        root.unmount();
+      });
+      host.remove();
+    });
+    const render = (panes: React.ReactNode) => {
+      act(() => {
+        root.render(
+          <MaosaicoRoot bounds={bounds} tiling={{}}>
+            {panes}
+            <Layout />
+          </MaosaicoRoot>,
+        );
       });
     };
-    press("b");
-    expect(rank("b")).toBeGreaterThan(rank("chat"));
-    expect(rank("chat")).toBeGreaterThan(rank("a"));
-    expect(Number(output().dataset.decorationZ)).toBeGreaterThan(rank("b"));
-    press("chat");
-    expect(rank("chat")).toBeGreaterThan(rank("b"));
-    // Pressing a tile that is not raised leaves the floating pane over it.
-    press("a");
-    expect(rank("chat")).toBeGreaterThan(rank("a"));
+    render(null);
+    act(() => {
+      layout().restoreStacking(["settings", "a", "grove"]);
+    });
+    render(
+      <>
+        <Pane id="a" />
+        <Pane id="b" />
+        <Pane id="grove" floats />
+        <Pane id="settings" floats />
+      </>,
+    );
+    expect(layout().stacking).toEqual(["settings", "a", "grove"]);
+  });
+
+  it("stacks a pane kept twice only once", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    cleanups.push(() => {
+      act(() => {
+        root.unmount();
+      });
+      host.remove();
+    });
+    const render = (panes: React.ReactNode) => {
+      act(() => {
+        root.render(
+          <MaosaicoRoot bounds={bounds} tiling={{}}>
+            {panes}
+            <Layout />
+          </MaosaicoRoot>,
+        );
+      });
+    };
+    render(null);
+    act(() => {
+      layout().restoreStacking(["a", "grove", "a"]);
+    });
+    render(
+      <>
+        <Pane id="a" />
+        <Pane id="grove" floats />
+      </>,
+    );
+    expect(layout().stacking).toEqual(["a", "grove"]);
+  });
+
+  it("keeps the order in Strict Mode, and forgets a closed pane", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    cleanups.push(() => {
+      act(() => {
+        root.unmount();
+      });
+      host.remove();
+    });
+    const render = async (panes: React.ReactNode) => {
+      await act(async () => {
+        root.render(
+          <StrictMode>
+            <MaosaicoRoot bounds={bounds} tiling={{}}>
+              {panes}
+              <Layout />
+            </MaosaicoRoot>
+          </StrictMode>,
+        );
+        await Promise.resolve();
+      });
+    };
+    await render(null);
+    act(() => {
+      layout().restoreStacking(["settings", "a", "grove"]);
+    });
+    const grove = <Pane key="grove" id="grove" floats />;
+    const settings = <Pane key="settings" id="settings" floats />;
+    await render([<Pane key="a" id="a" />, grove, settings]);
+    expect(layout().stacking).toEqual(["settings", "a", "grove"]);
+    // Closed, then opened again by something other than the person.
+    await render([grove, settings]);
+    await render([<Pane key="a" id="a" />, grove, settings]);
+    expect(layout().stacking).toEqual(["settings", "grove"]);
+  });
+
+  it("puts a tiled window back under the windows, and a floated one in front", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    cleanups.push(() => {
+      act(() => {
+        root.unmount();
+      });
+      host.remove();
+    });
+    const render = (floats: boolean) => {
+      act(() => {
+        root.render(
+          <MaosaicoRoot bounds={bounds} tiling={{}}>
+            <Pane id="a" floats={floats} />
+            <Pane id="grove" floats />
+            <Layout />
+          </MaosaicoRoot>,
+        );
+      });
+    };
+    render(false);
+    act(() => {
+      layout().focus("a");
+    });
+    render(true);
+    expect(layout().stacking).toEqual(["grove", "a"]);
+    render(false);
+    expect(layout().stacking).toEqual(["grove"]);
   });
 
   it("drags by hand in tiled mode, clamped to the root, while a tile does not move", () => {

@@ -186,12 +186,19 @@ DOM's `createPortal`. Choosing a layer does not implement positioning,
 light-dismiss, focus trapping or iframe occlusion.
 
 Place window content in `<MaosaicoRegion layer="windows">` and merge the
-binding's `stackingStyle` into each window's style. Its rank is dense, starting
-at zero, and follows the layout owner's focus order.
-`useMaosaicoLayout().stackingStyle` ranks snap decorations directly above the
-windows inside the same region, and `divider.stackingStyle` ranks the divider
-above the tiles and below the floating windows. Arbitrarily many ranks stay
-below `chrome` because the windows root owns their stacking context. Each
+binding's `stackingStyle` into each window's style.
+`useMaosaicoLayout().stackingStyle` ranks snap decorations above the windows
+inside the same region, and `divider.stackingStyle` ranks the divider under the
+rearmost floating window.
+
+The layout keeps a stacking order apart from focus. A window — a floating pane,
+or any pane while the root does not tile — comes to the front when focused, and
+the others keep their order. A tile is not moved by focus: call
+`layout.raise(id)` when the person asks for that pane. `raise` returns a release
+for a tile that is in front only while it shows something. `layout.stacking`
+lists the stacked panes from back to front; keep it between visits and hand it
+to `layout.restoreStacking` before the panes register. Arbitrarily many ranks
+stay below `chrome` because the windows root owns their stacking context. Each
 shell's roots and window order are independent; portaled content stays mounted
 when other layer roots change.
 
